@@ -44,7 +44,7 @@ a { color: inherit; }
     radial-gradient(35% 55% at 92% 55%, var(--violet) 0%, transparent 72%),
     linear-gradient(115deg, #a9c8ff, var(--sky) 45%, #b3a1ff 100%);
 }
-.hero::after, .favorite-card::after { /* film grain */
+.hero::after, .favorite-card::after, .board-card::after { /* film grain */
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .45; mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -90,6 +90,37 @@ a { color: inherit; }
 .tag { border: 1.5px dashed var(--ink); border-radius: 999px; padding: 5px 13px; text-transform: uppercase; }
 .get { display: inline-flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 500; text-underline-offset: 4px; }
 .item.you .tag { border-style: solid; background: var(--ink); color: var(--paper); }
+
+/* ---------- typing playground ---------- */
+.try { margin-top: 100px; }
+.try-head { display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
+.try-head .list-title { padding-bottom: 14px; }
+.try-head h2 { font-size: clamp(28px, 4vw, 46px); font-weight: 500; letter-spacing: -.035em; line-height: 1.08; }
+.try-head > p { max-width: 24em; color: var(--muted); font-size: 18px; }
+.board-card { position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: clamp(10px, 2.6vw, 32px);
+  background:
+    radial-gradient(55% 70% at 100% 100%, var(--orange) 0%, transparent 70%),
+    radial-gradient(40% 55% at 75% 80%, var(--amber) 0%, transparent 72%),
+    radial-gradient(40% 55% at 40% 100%, var(--pink) 0%, transparent 70%),
+    radial-gradient(45% 60% at 0% 0%, var(--violet) 0%, transparent 70%),
+    linear-gradient(115deg, #b3a1ff, var(--sky) 50%, #a9c8ff 100%); }
+.board-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.board-input { flex: 1 1 260px; min-width: 0; border: 0; border-radius: 999px; padding: 14px 22px; background: var(--paper); color: var(--ink); font: 500 16px var(--sans); }
+.volume { display: flex; align-items: center; gap: 12px; padding: 0 20px; min-height: 52px; border-radius: 999px; background: var(--paper); text-transform: uppercase; }
+.volume input { width: 110px; accent-color: var(--ink); }
+.board { container-type: inline-size; }
+.keys { display: flex; flex-direction: column; gap: .6cqw; padding: 1.2cqw; border-radius: 16px; background: var(--ink); user-select: none; -webkit-user-select: none; }
+.krow { display: flex; gap: .6cqw; }
+.k { flex: var(--w, 1) 1 0; min-width: 0; height: 5.6cqw; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; border: 0; border-radius: .9cqw; padding: 0; background: var(--paper); color: var(--ink); box-shadow: inset 0 -.4cqw 0 #d6d6dc; font-family: var(--mono); font-size: max(7px, 1.25cqw); cursor: pointer; touch-action: manipulation; transition: transform .06s, background .12s; }
+.krow.fn .k { height: 4cqw; }
+.k.down { background: var(--orange); color: var(--paper); box-shadow: none; transform: translateY(.3cqw); }
+.keys :focus-visible { outline-color: var(--paper); }
+.board-foot { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-top: 14px; }
+@media (max-width: 860px) {
+  .try { margin-top: 72px; }
+  .k { height: 8cqw; }
+  .krow.fn .k { height: 6cqw; }
+}
 
 .soundpacks { margin: 100px auto 0; padding: 34px; border-radius: 22px; background: #f3f3f5; display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: center; }
 .soundpacks h2 { max-width: 17ch; font-size: clamp(28px, 4vw, 46px); font-weight: 500; letter-spacing: -.035em; line-height: 1.08; }
@@ -227,6 +258,27 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     </article>
   </section>
 
+  <section class="wrap try" id="try" aria-labelledby="try-title">
+    <div class="try-head">
+      <div>
+        <p class="list-title">Try it here</p>
+        <h2 id="try-title">Type something. Hear it.</h2>
+      </div>
+      <p>Use your own keyboard, or click and tap the keys below.</p>
+    </div>
+    <div class="board-card">
+      <div class="board-bar">
+        <input class="board-input" id="board-input" type="text" placeholder="Start typing…" aria-label="Typing test" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <label class="volume mono">Volume <input id="board-volume" type="range" min="0" max="100" value="80"></label>
+      </div>
+      <div class="board"><div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div></div>
+      <div class="board-foot mono">
+        <span id="board-status" role="status">Sound pack: Orange deluxe</span>
+        <!--<span>Stays in your browser. Nothing is saved or sent.</span>-->
+      </div>
+    </div>
+  </section>
+
   <section class="wrap soundpacks" aria-labelledby="soundpacks-title">
     <div>
       <p class="list-title">Sound library</p>
@@ -300,6 +352,182 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
   item.classList.add("you");
   var tag = item.querySelector(".tag");
   tag.textContent = "Your system";
+})();
+</script>
+<script>
+// Typing playground: plays the Mechvibes pack straight from its .zip.
+(function () {
+  var PACK = "r2-d31a9c3e.zip";
+  var keysEl = document.getElementById("keys"), input = document.getElementById("board-input");
+  var volume = document.getElementById("board-volume"), status = document.getElementById("board-status");
+  var section = document.getElementById("try");
+  var mac = /Mac/i.test(navigator.userAgent);
+
+  // Each key is "code:label:width"; the width defaults to 1.
+  var rows = [
+    "Escape:esc:1.5 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Delete:del:1.5",
+    "Backquote:` Digit1:1 Digit2:2 Digit3:3 Digit4:4 Digit5:5 Digit6:6 Digit7:7 Digit8:8 Digit9:9 Digit0:0 Minus:- Equal:= Backspace:back:2",
+    "Tab:tab:1.5 KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft:[ BracketRight:] Backslash:\\:1.5",
+    "CapsLock:caps:1.75 KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon:; Quote:' Enter:enter:2.25",
+    "ShiftLeft:shift:2.25 KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma:, Period:. Slash:/ ShiftRight:shift:1.75 ArrowUp:↑ End:end",
+    "ControlLeft:ctrl:1.25 MetaLeft:" + (mac ? "cmd" : "win") + ":1.25 AltLeft:alt:1.25 Space::6.25 AltRight:alt ControlRight:ctrl:1 ArrowLeft:← ArrowDown:↓ ArrowRight:→"
+  ];
+  var buttons = {};
+  rows.forEach(function (row, i) {
+    var el = document.createElement("div");
+    el.className = i ? "krow" : "krow fn";
+    row.split(" ").forEach(function (spec) {
+      // Split on the first colon, and on the last only when a width follows.
+      var m = /^([^:]+)(?::(.*?))?(?::([\d.]+))?$/.exec(spec), code = m[1];
+      var label = m[2] !== undefined ? m[2] : code.replace(/^Key/, "");
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "k"; b.tabIndex = -1;
+      b.textContent = label;
+      b.setAttribute("aria-label", code === "Space" ? "Space" : label);
+      b.dataset.code = code;
+      if (m[3]) b.style.setProperty("--w", m[3]);
+      buttons[code] = b;
+      el.appendChild(b);
+    });
+    keysEl.appendChild(el);
+  });
+  buttons.Escape.tabIndex = 0;
+
+  // Minimal zip reader: returns { fileName: Uint8Array promise }.
+  function unzip(buf) {
+    var v = new DataView(buf), end = buf.byteLength - 22;
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("Not a zip file");
+    var files = {}, p = v.getUint32(end + 16, true);
+    for (var n = v.getUint16(end + 10, true); n > 0; n--) {
+      var method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true);
+      var nameLen = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true);
+      var name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nameLen));
+      var start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      files[name.split("/").pop()] = { method: method, bytes: new Uint8Array(buf, start, size) };
+      p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    return function (name) {
+      var f = files[name];
+      if (!f) return Promise.reject(new Error(name + " is missing from the zip"));
+      var blob = new Blob([f.bytes]);
+      if (f.method === 0) return blob.arrayBuffer();
+      return new Response(blob.stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+    };
+  }
+
+  var ctx, gain, audio, defs, loading;
+  function load() {
+    if (loading) return loading;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    gain = ctx.createGain();
+    gain.gain.value = volume.value / 100;
+    gain.connect(ctx.destination);
+    status.textContent = "Loading sound pack…";
+    loading = fetch(PACK).then(function (r) {
+      if (!r.ok) throw new Error("Could not fetch " + PACK + ": " + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      var read = unzip(buf);
+      return read("config.json").then(function (json) {
+        var cfg = JSON.parse(new TextDecoder().decode(json));
+        defs = cfg.definitions;
+        return read(cfg.audio_file).then(function (wav) {
+          return new Promise(function (ok, fail) { ctx.decodeAudioData(wav, ok, fail); });
+        }).then(function (decoded) {
+          audio = decoded;
+          status.textContent = "Sound pack: " + cfg.name;
+        });
+      });
+    }).catch(function (error) {
+      loading = null;
+      ctx.close();
+      status.textContent = location.protocol === "file:" ? "Sound needs a web server, not a file opened from disk" : "Sound could not load. Press a key to retry";
+      console.error(error);
+    });
+    return loading;
+  }
+
+  function play(code, released) {
+    if (ctx && ctx.state === "suspended") ctx.resume();
+    if (!audio) {
+      if (released) return;
+      var asked = Date.now();
+      load().then(function () { if (audio && Date.now() - asked < 600) play(code, false); });
+      return;
+    }
+    var def = defs[code] || (released ? null : defs.KeyA); // same fallback as the app
+    var t = def && def.timing[released ? 1 : 0];
+    if (!t) return;
+    var src = ctx.createBufferSource();
+    src.buffer = audio;
+    src.connect(gain);
+    src.start(0, t[0] / 1000, (t[1] - t[0]) / 1000);
+  }
+
+  var held = {};
+  function press(code) {
+    if (held[code]) return;
+    held[code] = true;
+    if (buttons[code]) buttons[code].classList.add("down");
+    play(code, false);
+  }
+  function release(code) {
+    if (!held[code]) return;
+    delete held[code];
+    if (buttons[code]) buttons[code].classList.remove("down");
+    play(code, true);
+  }
+  function releaseAll() { Object.keys(held).forEach(release); }
+
+  var visible = false;
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(function (e) { visible = e[0].intersectionRatio >= .35; }, { threshold: [0, .35] }).observe(section);
+  }
+
+  // Physical keyboard: while typing in the section, or while it is on screen and nothing else has focus.
+  document.addEventListener("keydown", function (e) {
+    var inside = section.contains(e.target), idle = e.target === document.body;
+    if (!e.code || !(inside || (idle && visible))) return;
+    if (idle && (e.ctrlKey || e.metaKey)) return;
+    if (e.target === volume && /^(Arrow|Page|Home|End)/.test(e.code)) return;
+    var onKey = e.target.classList.contains("k");
+    if ((idle && e.code === "Space") || (onKey && (e.code === "Space" || e.code === "Enter"))) e.preventDefault();
+    if (!e.repeat) press(e.code);
+  });
+  document.addEventListener("keyup", function (e) { release(e.code); });
+  window.addEventListener("blur", releaseAll);
+
+  // Mouse and touch.
+  keysEl.addEventListener("pointerdown", function (e) {
+    var b = e.target.closest(".k");
+    if (!b || e.button !== 0) return;
+    e.preventDefault();
+    var code = b.dataset.code;
+    press(code);
+    function up() {
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      release(code);
+    }
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  });
+
+  // Phone keyboards often report no key code, so work it out from the text.
+  var noCode = false;
+  input.addEventListener("keydown", function (e) { noCode = !e.code; });
+  input.addEventListener("input", function (e) {
+    if (!noCode) return;
+    var c = (e.data || "").slice(-1);
+    var code = /^delete/.test(e.inputType) ? "Backspace" : c === " " ? "Space" : /[a-z]/i.test(c) ? "Key" + c.toUpperCase() : /\d/.test(c) ? "Digit" + c : "KeyA";
+    press(code);
+    setTimeout(function () { release(code); }, 90);
+  });
+
+  volume.addEventListener("input", function () { if (gain) gain.gain.value = volume.value / 100; });
+  input.addEventListener("focus", load);
 })();
 </script>
 </body>
