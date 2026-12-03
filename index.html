@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clickity – keyboard sounds for Windows, macOS and Linux</title>
+<meta name="description" content="Clickity plays Mechvibes sound packs while you type. Free, light, and nothing you type is recorded or sent.">
+<link rel="icon" type="image/x-icon" href="assets/clickity-icon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter+Tight:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #0d0d0f;
+  --muted: #6b6b73;
+  --line: #e7e7ea;
+  --paper: #ffffff;
+  --orange: #ff5a1f;
+  --amber: #ffc247;
+  --pink: #ff9fb0;
+  --sky: #8fbfff;
+  --violet: #a98bff;
+  --sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--sans); color: var(--ink); background: var(--paper); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+.mono { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; }
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  margin: 12px; border-radius: 28px; min-height: calc(100svh - 24px);
+  padding: 28px; display: flex; flex-direction: column; justify-content: flex-end;
+  background:
+    radial-gradient(70% 55% at 0% 100%, var(--orange) 0%, transparent 70%),
+    radial-gradient(45% 40% at 22% 70%, var(--amber) 0%, transparent 72%),
+    radial-gradient(40% 40% at 8% 25%, var(--pink) 0%, transparent 70%),
+    radial-gradient(35% 45% at 42% 55%, var(--pink) 0%, transparent 70%),
+    radial-gradient(40% 55% at 46% 5%, var(--violet) 0%, transparent 70%),
+    radial-gradient(35% 55% at 92% 55%, var(--violet) 0%, transparent 72%),
+    linear-gradient(115deg, #a9c8ff, var(--sky) 45%, #b3a1ff 100%);
+}
+.hero::after { /* film grain */
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .45; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.top { position: absolute; top: 28px; left: 28px; right: 28px; display: flex; justify-content: space-between; align-items: center; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 500; font-size: 17px; text-decoration: none; }
+.brand-icon { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; }
+.nav { display: flex; gap: 28px; background: var(--paper); padding: 15px 26px; border-radius: 999px; }
+.nav a { text-decoration: none; text-transform: uppercase; }
+.nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.status { position: absolute; top: 108px; right: 28px; width: min(392px, calc(100% - 56px)); background: var(--paper); border-radius: 16px; overflow: hidden; font-size: 14px; }
+.status .head { display: flex; justify-content: space-between; padding: 16px 18px 12px; font-size: 12.5px; color: var(--muted); }
+.status .head b { font-weight: 500; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+.status .big { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px 14px; color: var(--muted); }
+.status .big strong { font-size: 24px; font-weight: 500; color: var(--ink); letter-spacing: -.02em; }
+.status .row { display: flex; justify-content: space-between; padding: 12px 18px; border-top: 1px solid var(--line); color: var(--muted); }
+.status .row span:last-child { color: var(--ink); }
+
+.hero h2 { font-size: clamp(24px, 3vw, 34px); font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.hero h1 { font-size: clamp(76px, 19.5vw, 340px); font-weight: 700; letter-spacing: -.055em; line-height: .88; margin: 10px 0 0 -.04em; }
+.key { display: inline-block; width: .17em; height: .17em; border-radius: 12%; margin-left: .04em; background: rgba(13,13,15,.32); box-shadow: inset 0 -.03em 0 rgba(13,13,15,.2); }
+.base { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 28px; padding-top: 22px; border-top: 1px solid rgba(13,13,15,.35); }
+.pill { display: inline-flex; align-items: center; gap: 12px; background: var(--paper); color: var(--ink); text-decoration: none; padding: 16px 26px; border-radius: 999px; font-size: 16px; font-weight: 500; transition: transform .15s; }
+.pill:hover { transform: translateY(-2px); }
+.pill.dark { background: var(--ink); color: var(--paper); }
+.arrow { width: 14px; height: 14px; flex: none; }
+
+/* ---------- body ---------- */
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+.statement { padding: 150px 0 120px; }
+.statement p { max-width: 17.5em; margin-left: auto; margin-right: 8%; font-size: clamp(30px, 4.6vw, 62px); font-weight: 500; letter-spacing: -.035em; line-height: 1.07; }
+.statement p span { color: var(--muted); }
+
+.list-title { padding-bottom: 28px; font-size: 14px; color: var(--muted); }
+.item { display: grid; grid-template-columns: 190px 1fr 190px; gap: 24px; padding: 34px 0; border-top: 1px solid var(--line); align-items: start; }
+.item:last-child { border-bottom: 1px solid var(--line); }
+.item .when { color: var(--muted); line-height: 1.9; text-transform: uppercase; }
+.item .when b { color: var(--ink); font-weight: 400; }
+.item h3 { font-size: clamp(24px, 2.6vw, 34px); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
+.item p { color: var(--muted); margin-top: 10px; max-width: 34em; }
+.item .go { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.tag { border: 1.5px dashed var(--ink); border-radius: 999px; padding: 5px 13px; text-transform: uppercase; }
+.get { display: inline-flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 500; text-underline-offset: 4px; }
+.item.you .tag { border-style: solid; background: var(--ink); color: var(--paper); }
+
+.cta { margin: 140px 12px 12px; background: var(--ink); color: var(--paper); border-radius: 28px; padding: clamp(32px, 5vw, 64px); display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: end; min-height: 380px; }
+.cta h2 { font-size: clamp(44px, 7.4vw, 112px); font-weight: 500; letter-spacing: -.05em; line-height: .95; }
+.cta .side { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+.cta .side p { color: #a2a2aa; font-size: 15px; }
+.cta .side a.alt { color: var(--paper); font-size: 15px; text-underline-offset: 4px; }
+footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 28px 40px 40px; color: var(--muted); font-size: 14px; }
+.footer-brand { font-size: 14px; }
+.footer-brand .brand-icon { width: 30px; height: 30px; border-radius: 8px; }
+.credits a { text-underline-offset: 3px; }
+
+@media (max-width: 860px) {
+  .hero { padding: 20px; margin: 8px; border-radius: 22px; min-height: calc(100svh - 16px); }
+  .top { top: 20px; left: 20px; right: 20px; }
+  .nav { padding: 12px 18px; gap: 18px; }
+  .status { position: static; margin: 96px 0 40px; width: 100%; }
+  .hero { justify-content: space-between; }
+  .base { flex-direction: column; align-items: flex-start; }
+  .statement { padding: 90px 0 70px; }
+  .statement p { margin-right: 0; }
+  .item { grid-template-columns: 1fr; gap: 14px; }
+  .item .go { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .cta { grid-template-columns: 1fr; margin: 90px 8px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="top">
+    <a class="brand" href="#" aria-label="Clickity home"><img class="brand-icon" src="assets/clickity-icon.ico" alt="">Clickity</a>
+    <nav class="nav mono" aria-label="Primary">
+      <a href="#download">Download</a>
+      <a href="https://github.com/frypan05/clickity">GitHub</a>
+    </nav>
+  </div>
+
+  <aside class="status" aria-label="Clickity at a glance">
+    <div class="head"><b><span class="dot"></span>Latest release</b><span>Free to use</span></div>
+    <div class="big"><span>Version</span><strong id="release-version">Loading…</strong></div>
+    <div class="row"><span>Works on</span><span>Windows, macOS, Linux</span></div>
+    <div class="row"><span>Typing recorded</span><span>Never</span></div>
+  </aside>
+
+  <div>
+    <h2>Does your keyboard sound boring?</h2>
+    <h1>Clickity<span class="key" aria-hidden="true"></span></h1>
+  </div>
+
+  <div class="base">
+    <span class="mono">Keyboard sounds, from any Mechvibes pack</span>
+    <a class="pill" id="hero-dl" href="#download">Download<svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v11M3 8.5 8 13.5l5-5"/></svg></a>
+  </div>
+</header>
+
+<main>
+  <section class="wrap statement" aria-label="What Clickity does">
+    <p>Pick a sound pack and every key you press sounds like something better. <span>It stays out of the way, and nothing you type is saved or sent.</span></p>
+  </section>
+
+  <section class="wrap" id="download" aria-labelledby="dl-title">
+    <p class="list-title" id="dl-title">Download for your system</p>
+
+    <article class="item" data-os="Windows">
+      <div class="when mono"><b>Windows</b><br>10 and 11<br>.exe</div>
+      <div>
+        <h3>Clickity for Windows</h3>
+        <p>Run the installer, open Clickity, choose your sound pack. A tray icon handles mute, volume and start with Windows.</p>
+      </div>
+      <div class="go">
+        <span class="tag mono">Installer</span>
+        <a class="get" href="https://github.com/frypan05/clickity/releases/latest/download/Clickity-windows-x64.exe">Download .exe <svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M5.5 4H12v6.5"/></svg></a>
+      </div>
+    </article>
+
+    <article class="item" data-os="macOS">
+      <div class="when mono"><b>macOS</b><br>11 or newer<br>.dmg</div>
+      <div>
+        <h3>Clickity for Mac</h3>
+        <p>Drag it to Applications, right-click and choose Open the first time, then allow it under Accessibility so it can hear your keys.</p>
+      </div>
+      <div class="go">
+        <span class="tag mono">Intel + Apple silicon</span>
+        <a class="get" href="https://github.com/frypan05/clickity/releases/latest/download/Clickity-macos-universal.dmg">Download .dmg <svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M5.5 4H12v6.5"/></svg></a>
+      </div>
+    </article>
+
+    <article class="item" data-os="Linux">
+      <div class="when mono"><b>Linux</b><br>Debian, Ubuntu, Mint<br>.deb</div>
+      <div>
+        <h3>Clickity for Linux</h3>
+        <p>Install the package, add yourself to the input group once, then open Clickity from your app menu.</p>
+      </div>
+      <div class="go">
+        <span class="tag mono">Package</span>
+        <a class="get" href="https://github.com/frypan05/clickity/releases/latest/download/Clickity-linux-amd64.deb">Download .deb <svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M5.5 4H12v6.5"/></svg></a>
+      </div>
+    </article>
+  </section>
+
+  <section class="cta" aria-label="Get Clickity">
+    <h2>Hear every key.</h2>
+    <div class="side">
+      <a class="pill" id="cta-dl" href="#download">Download<svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v11M3 8.5 8 13.5l5-5"/></svg></a>
+      <p>Free. Light on memory and CPU. Your typing never leaves your computer.</p>
+      <a class="alt" href="https://github.com/frypan05/clickity">See the source on GitHub</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="brand footer-brand"><img class="brand-icon" src="assets/clickity-icon.ico" alt="">Clickity</span>
+  <span class="credits">Sound packs from <a href="https://mechvibes.com/" target="_blank" rel="noopener noreferrer">Mechvibes</a>.</span>
+</footer>
+
+<script>
+// Point the main buttons at the visitor's own system.
+(function () {
+  var version = document.getElementById("release-version");
+  fetch("https://api.github.com/repos/frypan05/clickity/releases/latest", {
+    headers: { Accept: "application/vnd.github+json" }
+  })
+    .then(function (response) {
+      if (!response.ok) throw new Error("GitHub release lookup failed: " + response.status);
+      return response.json();
+    })
+    .then(function (release) {
+      if (!release.tag_name) throw new Error("Latest release has no tag name");
+      version.textContent = release.tag_name.replace(/^v/, "");
+    })
+    .catch(function (error) {
+      version.textContent = "Unavailable";
+      console.error("Could not load Clickity's latest release version.", error);
+    });
+
+  var ua = navigator.userAgent || "", os = /Windows/i.test(ua) ? "Windows" : /Mac/i.test(ua) && !/iPhone|iPad/i.test(ua) ? "macOS" : /Linux/i.test(ua) && !/Android/i.test(ua) ? "Linux" : "";
+  if (!os) return;
+  var item = document.querySelector('.item[data-os="' + os + '"]');
+  if (!item) return;
+  var href = item.querySelector("a.get").href;
+  ["hero-dl", "cta-dl"].forEach(function (id) {
+    var a = document.getElementById(id);
+    a.href = href;
+    a.firstChild.nodeValue = "Download for " + os;
+  });
+  item.classList.add("you");
+  var tag = item.querySelector(".tag");
+  tag.textContent = "Your system";
+})();
+</script>
+</body>
+</html>

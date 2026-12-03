@@ -132,13 +132,17 @@ unsafe fn tray(window: HWND, app: &App, action: u32) {
     data.uID = 1;
     data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     data.uCallbackMessage = WM_TRAY;
-    data.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
+    data.hIcon = app_icon();
     let name = if app.pack_name.is_empty() { "no sound pack" } else { &app.pack_name };
     let tip = format!("Clickity - {name}{}", if MUTED.load(Ordering::Relaxed) { " (muted)" } else { "" });
     for (d, s) in data.szTip.iter_mut().zip(tip.encode_utf16().take(127)) {
         *d = s;
     }
     Shell_NotifyIconW(action, &data);
+}
+
+pub unsafe fn app_icon() -> HICON {
+    LoadIconW(GetModuleHandleW(null()), 1usize as *const u16)
 }
 
 unsafe fn menu(window: HWND, app: *mut App) {
@@ -305,9 +309,13 @@ pub fn run() {
         }
 
         let instance = GetModuleHandleW(null());
+        if app_icon().is_null() {
+            return message("Could not load the Clickity application icon.");
+        }
         let mut wc: WNDCLASSW = std::mem::zeroed();
         wc.lpfnWndProc = Some(window_proc);
         wc.hInstance = instance;
+        wc.hIcon = app_icon();
         wc.lpszClassName = class.as_ptr();
         RegisterClassW(&wc);
         // A normal window that is never shown.

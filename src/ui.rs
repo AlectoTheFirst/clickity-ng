@@ -426,7 +426,7 @@ pub unsafe fn show(owner: HWND) {
     wc.lpfnWndProc = Some(window_proc);
     wc.hInstance = instance;
     wc.lpszClassName = class.as_ptr();
-    wc.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
+    wc.hIcon = crate::win::app_icon();
     RegisterClassW(&wc); // fails harmlessly after the first time
 
     let (width, height) = (s(W), s(H));
