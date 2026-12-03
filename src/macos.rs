@@ -4,7 +4,7 @@ use crate::audio::{self, Msg, VOLUME};
 use crate::{keys, pack};
 use rdev::{grab, Event, EventType, Key};
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -176,7 +176,8 @@ pub fn run() {
         }
     }
 
-    let mut held = [false; 256];
+    // `grab` needs an `Fn` callback, so the held-key flags use atomics instead of `&mut`.
+    let held: [AtomicBool; 256] = std::array::from_fn(|_| AtomicBool::new(false));
     let callback = move |event: Event| -> Option<Event> {
         let (key, pressed) = match &event.event_type {
             EventType::KeyPress(key) => (*key, true),
@@ -184,8 +185,7 @@ pub fn run() {
             _ => return Some(event),
         };
         if let Some(code) = sound_key(key) {
-            let repeat = pressed && held[code as usize];
-            held[code as usize] = pressed;
+            let repeat = held[code as usize].swap(pressed, Ordering::Relaxed) && pressed;
             if !repeat {
                 let _ = tx.send(Msg::Key { key: code, pressed });
             }
