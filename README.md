@@ -2,6 +2,8 @@
 
 Keyboard sounds from Mechvibes sound pack `.zip` files.
 
+## Idle Memory: <10 MB | Installer Size: <2MB | CPU Usage: <1% (on heavy typing)>
+
 ## Download
 Get the latest installer from the [Releases page](https://github.com/frypan05/clickity/releases/latest):
 
