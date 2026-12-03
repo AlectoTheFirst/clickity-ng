@@ -91,6 +91,13 @@ a { color: inherit; }
 .get { display: inline-flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 500; text-underline-offset: 4px; }
 .item.you .tag { border-style: solid; background: var(--ink); color: var(--paper); }
 
+.soundpacks { margin: 100px auto 0; padding: 34px; border-radius: 22px; background: #f3f3f5; display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: center; }
+.soundpacks h2 { max-width: 17ch; font-size: clamp(28px, 4vw, 46px); font-weight: 500; letter-spacing: -.035em; line-height: 1.08; }
+.soundpacks .get { margin-top: 18px; padding: 12px 18px; border-radius: 999px; background: var(--ink); color: var(--paper); text-decoration: none; }
+.usage { margin-top: 120px; margin-bottom: 80px; }
+.usage-text { max-width: 17.5em; margin-left: auto; margin-right: 8%; font-size: clamp(30px, 4.6vw, 62px); font-weight: 500; letter-spacing: -.035em; line-height: 1.4; }
+mark { --baby-pink: #f5a3bf; background: var(--baby-pink); color: #fff; padding: .02em .2em; border-radius: .14em; text-shadow: 0 1px 2px rgba(13,13,15,.28); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
 .cta { margin: 140px 12px 12px; background: var(--ink); color: var(--paper); border-radius: 28px; padding: clamp(32px, 5vw, 64px); display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: end; min-height: 380px; }
 .cta h2 { font-size: clamp(44px, 7.4vw, 112px); font-weight: 500; letter-spacing: -.05em; line-height: .95; }
 .cta .side { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
@@ -112,6 +119,9 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
   .statement p { margin-right: 0; }
   .item { grid-template-columns: 1fr; gap: 14px; }
   .item .go { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .soundpacks { grid-template-columns: 1fr; margin-top: 72px; padding: 24px; }
+  .usage { margin-top: 80px; margin-bottom: 56px; }
+  .usage-text { margin-right: 0; }
   .cta { grid-template-columns: 1fr; margin: 90px 8px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
@@ -151,8 +161,13 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     <p>Pick a sound pack and every key you press sounds like something better. <span>It stays out of the way, and nothing you type is saved or sent.</span></p>
   </section>
 
+  <section class="wrap usage" aria-labelledby="usage-title">
+    <!--<p class="list-title" id="usage-title">Resource use</p>-->
+    <p class="usage-text">Clickity sits quietly in the background, using <mark>under 10 MB of memory</mark> and <mark>under 1% CPU</mark>.</p>
+  </section>
+
   <section class="wrap" id="download" aria-labelledby="dl-title">
-    <p class="list-title" id="dl-title">Download for your system</p>
+    <!--<p class="list-title" id="dl-title">Download for your system</p>-->
 
     <article class="item" data-os="Windows">
       <div class="when mono"><b>Windows</b><br>10 and 11<br>.exe</div>
@@ -189,6 +204,14 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
         <a class="get" href="https://github.com/frypan05/clickity/releases/latest/download/Clickity-linux-amd64.deb">Download .deb <svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M5.5 4H12v6.5"/></svg></a>
       </div>
     </article>
+  </section>
+
+  <section class="wrap soundpacks" aria-labelledby="soundpacks-title">
+    <div>
+      <p class="list-title">Sound library</p>
+      <h2 id="soundpacks-title">Download the keyboard soundpacks from:</h2>
+      <a class="get" href="https://mechvibes.com/" target="_blank" rel="noopener noreferrer">Mechvibes <svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M5.5 4H12v6.5"/></svg></a>
+    </div>
   </section>
 
   <section class="cta" aria-label="Get Clickity">
