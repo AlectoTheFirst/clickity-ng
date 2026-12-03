@@ -1,117 +1,110 @@
 name: Release
 
+# Push a tag like v1.2.0 to build every installer and publish them on the Releases page.
+# You can also run it by hand (Actions tab > Release > Run workflow) to just build and download the files.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   windows:
-    name: Windows installer
+    name: Windows installer (.exe)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-      - name: Install WiX
-        run: dotnet tool install --global wix --version 4.0.5
-      - name: Build and package
+      - name: Build
+        run: cargo build --locked --release
+      - name: Package with Inno Setup
         shell: pwsh
         run: |
-          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
-          cargo build --locked --release
-          if ($env:GITHUB_REF_NAME -match '^v?(\d+\.\d+\.\d+)') {
-            $version = $Matches[1]
-          } else {
-            $version = "0.0.$env:GITHUB_RUN_NUMBER"
-          }
-          wix build installer\Clickity.wxs `
-            -d "Version=$version" `
-            -d "SourceDir=$pwd\target\release" `
-            -o "Clickity-windows-x64.msi"
+          choco install innosetup -y --no-progress
+          if ($env:GITHUB_REF_NAME -match '^v?(\d+\.\d+\.\d+)') { $version = $Matches[1] } else { $version = "0.0.$env:GITHUB_RUN_NUMBER" }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DSourceDir=..\..\target\release" installer\windows\clickity.iss
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: Clickity-windows-x64.msi
+          path: Clickity-windows-x64.exe
 
   linux:
-    name: Linux package
+    name: Linux package (.deb)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev pkg-config imagemagick
       - name: Build and package
         run: |
           cargo build --locked --release
-          if [[ "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
-            version="${BASH_REMATCH[1]}"
-          else
-            version="0.0.${GITHUB_RUN_NUMBER}"
-          fi
+          if [[ "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then version="${BASH_REMATCH[1]}"; else version="0.0.${GITHUB_RUN_NUMBER}"; fi
           root="$RUNNER_TEMP/clickity-package"
-          mkdir -p "$root/DEBIAN" "$root/usr/bin"
+          mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/128x128/apps"
           install -m 755 target/release/clickity "$root/usr/bin/clickity"
-          cat > "$root/DEBIAN/control" <<EOF
-          Package: clickity
-          Version: $version
-          Section: sound
-          Priority: optional
-          Architecture: amd64
-          Depends: libasound2
-          Maintainer: Clickity
-          Description: Keyboard sounds from Mechvibes sound packs
-          EOF
-          dpkg-deb --build --root-owner-group "$root" "Clickity-linux-amd64.deb"
+          install -m 755 installer/linux/clickity-launcher "$root/usr/bin/clickity-launcher"
+          install -m 644 installer/linux/clickity.desktop "$root/usr/share/applications/clickity.desktop"
+          convert "assets/stiki.ico[0]" -resize 128x128 "$root/usr/share/icons/hicolor/128x128/apps/clickity.png" || true
+          printf '%s\n' \
+            "Package: clickity" \
+            "Version: $version" \
+            "Section: sound" \
+            "Priority: optional" \
+            "Architecture: amd64" \
+            "Depends: libasound2" \
+            "Recommends: zenity | kdialog" \
+            "Maintainer: Clickity" \
+            "Description: Keyboard sounds from Mechvibes sound packs" \
+            > "$root/DEBIAN/control"
+          dpkg-deb --build --root-owner-group "$root" Clickity-linux-amd64.deb
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: Clickity-linux-amd64.deb
 
   macos:
-    name: macOS universal package
+    name: macOS disk image (.dmg)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
-      - name: Build universal binary and package
+      - name: Build universal binary
         run: |
           cargo test --locked --release
           cargo build --locked --release --target aarch64-apple-darwin
           cargo build --locked --release --target x86_64-apple-darwin
-          if [[ "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
-            version="${BASH_REMATCH[1]}"
-          else
-            version="0.0.${GITHUB_RUN_NUMBER}"
-          fi
-          root="$RUNNER_TEMP/clickity-package"
-          mkdir -p "$root/usr/local/bin"
           lipo -create \
             target/aarch64-apple-darwin/release/clickity \
             target/x86_64-apple-darwin/release/clickity \
-            -output "$root/usr/local/bin/clickity"
-          chmod 755 "$root/usr/local/bin/clickity"
-          pkgbuild \
-            --root "$root" \
-            --identifier tech.clickity.keyboard-sounds \
-            --version "$version" \
-            --install-location / \
-            Clickity-macos-universal.pkg
+            -output clickity-universal
+      - name: Make app icon (optional)
+        continue-on-error: true
+        run: |
+          sips -s format png -z 1024 1024 assets/stiki.ico --out icon-1024.png
+          mkdir Clickity.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s icon-1024.png --out Clickity.iconset/icon_${s}x${s}.png
+            sips -z $((s*2)) $((s*2)) icon-1024.png --out Clickity.iconset/icon_${s}x${s}@2x.png
+          done
+          iconutil -c icns Clickity.iconset -o Clickity.icns
+      - name: Build .dmg
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then version="${BASH_REMATCH[1]}"; else version="0.0.${GITHUB_RUN_NUMBER}"; fi
+          installer/macos/build-dmg.sh clickity-universal "$version" Clickity.icns
       - uses: actions/upload-artifact@v4
         with:
           name: macos
-          path: Clickity-macos-universal.pkg
+          path: Clickity-macos-universal.dmg
 
   publish:
     name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     steps:
@@ -122,4 +115,4 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Clickity
+Comment=Keyboard sounds from Mechvibes sound packs
+Exec=clickity-launcher
+Icon=clickity
+Terminal=false
+Categories=AudioVideo;Audio;

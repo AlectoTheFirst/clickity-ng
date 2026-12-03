@@ -1,0 +1,36 @@
+#!/bin/sh
+# Menu entry for Clickity: choose a sound pack once, then play it in the background.
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/clickity"
+PACK_FILE="$CONF/pack-path"
+mkdir -p "$CONF"
+
+say() {
+  if command -v zenity >/dev/null 2>&1; then zenity --error --no-markup --text="$1"
+  elif command -v kdialog >/dev/null 2>&1; then kdialog --error "$1"
+  else echo "$1" >&2; fi
+}
+
+pack=""
+[ -f "$PACK_FILE" ] && pack="$(cat "$PACK_FILE")"
+
+if [ -z "$pack" ] || [ ! -f "$pack" ] || [ "$1" = "--choose" ]; then
+  if command -v zenity >/dev/null 2>&1; then
+    pack="$(zenity --file-selection --title='Choose a Mechvibes sound pack (.zip)' --file-filter='Sound packs | *.zip')"
+  elif command -v kdialog >/dev/null 2>&1; then
+    pack="$(kdialog --getopenfilename "$HOME" '*.zip|Sound packs')"
+  else
+    say "Install zenity or kdialog, or run: clickity /path/to/pack.zip"; exit 1
+  fi
+  [ -z "$pack" ] && exit 0
+  printf '%s' "$pack" > "$PACK_FILE"
+fi
+
+pkill -x clickity 2>/dev/null
+if ! clickity "$pack" --check >/dev/null 2>&1; then
+  rm -f "$PACK_FILE"; say "Could not load that sound pack. Pick a Mechvibes .zip (do not unzip it)."; exit 1
+fi
+if ! id -nG | tr ' ' '\n' | grep -qx input; then
+  say "Clickity needs permission to hear the keyboard. Run this once, then log out and in:\n\nsudo usermod -aG input \$USER"
+  exit 1
+fi
+exec clickity "$pack"
