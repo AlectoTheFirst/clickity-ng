@@ -12,6 +12,22 @@ Get the latest installer from the [Releases page](https://github.com/frypan05/cl
 | Linux (Debian, Ubuntu, Mint) | `Clickity-linux-amd64.deb` | [download](https://github.com/frypan05/clickity/releases/latest/download/Clickity-linux-amd64.deb) |
 
 You also need a Mechvibes sound pack `.zip` (do not unzip it).
+## Download and load a sound pack
+
+1. Visit [Mechvibes](https://mechvibes.com/) and download a keyboard sound pack compatible with Mechvibes 2 or 3.
+2. Keep the pack as a `.zip` file. **Do not extract it.**
+3. Load that ZIP in Clickity:
+   - **Windows:** Open Clickity from the Start menu and choose **Choose ZIP**. Clickity remembers the pack location, so leave the ZIP where it is.
+   - **Linux:** Run `clickity "/path/to/your-pack.zip"`.
+   - **macOS:** Run `clickity "/path/to/your-pack.zip"` in Terminal.
+
+Replace the example path with the location where you saved the downloaded pack. For example:
+
+```sh
+clickity "$HOME/Downloads/my-sound-pack.zip"
+```
+
+Clickity supports keyboard packs in Mechvibes 2 (`single` and `multi`) and Mechvibes 3 formats. Packs may include press/release sounds and randomized variants.
 
 ## Windows
 1. Run `Clickity-windows-x64.exe` and follow the installer (no admin rights needed).
@@ -40,13 +56,6 @@ Or from a terminal:
 
     clickity pack.zip [--volume 70]      # play while you type
     clickity pack.zip --check            # only check that the pack loads
-
-## Releases
-Push a version tag such as `v1.2.0` to build and publish the Windows `.exe`, macOS `.dmg` and Linux `.deb` installers automatically. To build them without a release, open the repo's **Actions** tab, pick **Release**, and click **Run workflow**; the installers appear as downloads on the finished run.
-
-## Build
-    cargo build --release                # Linux needs libasound2-dev; macOS needs Xcode Command Line Tools
-    PACKS=/folder/of/zips cargo test --release -- --nocapture
 
 ## Why it is light
 - Waits on the operating system for keys; nothing polls.
