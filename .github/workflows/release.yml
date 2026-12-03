@@ -96,7 +96,7 @@ jobs:
       - name: Build .dmg
         run: |
           if [[ "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then version="${BASH_REMATCH[1]}"; else version="0.0.${GITHUB_RUN_NUMBER}"; fi
-          installer/macos/build-dmg.sh clickity-universal "$version" Clickity.icns
+          bash installer/macos/build-dmg.sh clickity-universal "$version" Clickity.icns
       - uses: actions/upload-artifact@v4
         with:
           name: macos
