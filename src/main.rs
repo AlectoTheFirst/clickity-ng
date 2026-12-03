@@ -1,0 +1,25 @@
+//! keythock: keyboard sounds from Mechvibes sound pack zips.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
+mod audio;
+mod keys;
+mod pack;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(windows)]
+mod ui;
+#[cfg(windows)]
+mod win;
+
+#[cfg(test)]
+mod tests;
+
+fn main() {
+    #[cfg(windows)]
+    win::run();
+    #[cfg(target_os = "linux")]
+    linux::run();
+    #[cfg(not(any(windows, target_os = "linux")))]
+    eprintln!("keythock supports Windows and Linux");
+}
