@@ -144,6 +144,11 @@ a { color: inherit; }
 .file .frow span:last-child { color: var(--ink); text-align: right; }
 .file .foot { padding: 14px 18px 18px; border-top: 1px solid var(--line); }
 .file .foot .pill { width: 100%; justify-content: space-between; }
+.maker { margin-top: 64px; padding: 34px; border-radius: 22px; background: #f3f3f5; display: grid; grid-template-columns: auto 1fr auto; gap: 32px; align-items: center; }
+.maker-icon { width: 96px; height: 96px; }
+.maker .list-title { padding-bottom: 10px; }
+.maker h2 { font-size: clamp(28px, 4vw, 46px); font-weight: 500; letter-spacing: -.035em; line-height: 1.08; }
+.maker .note { margin-top: 10px; max-width: 34em; color: var(--muted); font-size: 18px; }
 .usage { margin-top: 120px; margin-bottom: 80px; }
 .usage-text { max-width: 17.5em; margin-left: auto; margin-right: 8%; font-size: clamp(30px, 4.6vw, 62px); font-weight: 500; letter-spacing: -.035em; line-height: 1.4; }
 mark { --baby-pink: #f5a3bf; background: var(--baby-pink); color: #fff; padding: .02em .2em; border-radius: .14em; text-shadow: 0 1px 2px rgba(13,13,15,.28); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -172,6 +177,8 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
   .soundpacks { grid-template-columns: 1fr; margin-top: 72px; padding: 24px; }
   .favorite { margin-top: 48px; }
   .favorite-card { grid-template-columns: 1fr; min-height: 0; }
+  .maker { grid-template-columns: 1fr; justify-items: start; gap: 20px; margin-top: 48px; padding: 24px; }
+  .maker-icon { width: 72px; height: 72px; }
   .usage { margin-top: 80px; margin-bottom: 56px; }
   .usage-text { margin-right: 0; }
   .cta { grid-template-columns: 1fr; margin: 90px 8px 8px; }
@@ -304,6 +311,16 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     </div>
   </section>
 
+  <section class="wrap maker" aria-labelledby="maker-title">
+    <img class="maker-icon" src="assets/stiki.ico" alt="STIKI icon" width="96" height="96">
+    <div>
+      <p class="list-title">From the maker of</p>
+      <h2 id="maker-title">STIKI</h2>
+      <p class="note">Sticky notes that stay with you while you work. They wait at the edge of your screen: hover to reveal them, click to write. For Windows and Linux.</p>
+    </div>
+    <a class="pill dark" href="https://stiki.dakshsharma.tech/" data-fallback="https://stiki-notes.vercel.app/" target="_blank" rel="noopener noreferrer">Visit STIKI<svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 12 4M5.5 4H12v6.5"/></svg></a>
+  </section>
+
   <section class="cta" aria-label="Get Clickity">
     <h2>Hear every key.</h2>
     <div class="side">
@@ -317,6 +334,7 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
 <footer>
   <span class="brand footer-brand"><img class="brand-icon" src="assets/clickity-icon.ico" alt="">Clickity</span>
   <span class="credits">Sound packs from <a href="https://mechvibes.com/" target="_blank" rel="noopener noreferrer">Mechvibes</a>.</span>
+  <span class="credits"><a href="https://products.dakshsharma.tech/" data-fallback="https://products-daksh.vercel.app/" target="_blank" rel="noopener noreferrer">About Developer</a></span>
 </footer>
 
 <script>
@@ -529,6 +547,16 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
   volume.addEventListener("input", function () { if (gain) gain.gain.value = volume.value / 100; });
   input.addEventListener("focus", load);
 })();
+</script>
+<script>
+// If a main address cannot be reached, point its links at the backup.
+document.querySelectorAll("a[data-fallback]").forEach(function (a) {
+  var abort = new AbortController();
+  var timer = setTimeout(function () { abort.abort(); }, 6000);
+  fetch(a.href, { mode: "no-cors", cache: "no-store", signal: abort.signal })
+    .catch(function () { a.href = a.dataset.fallback; })
+    .then(function () { clearTimeout(timer); });
+});
 </script>
 </body>
 </html>
