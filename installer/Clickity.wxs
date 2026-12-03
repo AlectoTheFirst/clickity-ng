@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Clickity"
+    Manufacturer="Clickity"
+    Version="$(var.Version)"
+    UpgradeCode="5C028AA3-613E-4C5B-B734-A9759A2788B"
+    Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Clickity is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Feature Id="Main">
+      <ComponentRef Id="ClickityExe" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Clickity">
+        <Component Id="ClickityExe" Guid="*">
+          <File Id="ClickityExeFile" Source="$(var.SourceDir)\clickity.exe" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ProgramMenuSubfolder" Name="Clickity">
+        <Component Id="StartMenuShortcut" Guid="*">
+          <Shortcut
+            Id="ClickityShortcut"
+            Name="Clickity"
+            Target="[#ClickityExeFile]"
+            WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveClickityStartMenuFolder" On="uninstall" />
+          <RegistryValue
+            Root="HKCU"
+            Key="Software\Clickity"
+            Name="Installed"
+            Type="integer"
+            Value="1"
+            KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+  </Fragment>
+</Wix>

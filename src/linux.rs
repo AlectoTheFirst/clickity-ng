@@ -10,7 +10,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::sync::{atomic::Ordering, mpsc::Sender, Arc};
 use std::time::Duration;
 
-const USAGE: &str = "usage: keythock PACK.zip [--volume 0-200] [--demo | --check]";
+const USAGE: &str = "usage: clickity PACK.zip [--volume 0-200] [--demo | --check]";
 
 fn scancode(code: u16) -> Option<u8> {
     const E: u8 = 128;

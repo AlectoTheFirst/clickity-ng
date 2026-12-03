@@ -67,7 +67,7 @@ fn write_settings(path: Option<&Path>) {
 }
 
 unsafe fn message(text: &str) {
-    MessageBoxW(null_mut(), wide(text).as_ptr(), wide("clickity").as_ptr(), MB_OK | MB_ICONWARNING);
+    MessageBoxW(null_mut(), wide(text).as_ptr(), wide("Clickity").as_ptr(), MB_OK | MB_ICONWARNING);
 }
 
 // Dialogs run a nested message loop that re-enters window_proc, so these take a
@@ -134,7 +134,7 @@ unsafe fn tray(window: HWND, app: &App, action: u32) {
     data.uCallbackMessage = WM_TRAY;
     data.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
     let name = if app.pack_name.is_empty() { "no sound pack" } else { &app.pack_name };
-    let tip = format!("clickity - {name}{}", if MUTED.load(Ordering::Relaxed) { " (muted)" } else { "" });
+    let tip = format!("Clickity - {name}{}", if MUTED.load(Ordering::Relaxed) { " (muted)" } else { "" });
     for (d, s) in data.szTip.iter_mut().zip(tip.encode_utf16().take(127)) {
         *d = s;
     }
@@ -146,7 +146,7 @@ unsafe fn menu(window: HWND, app: *mut App) {
     let item = |m: HMENU, id: usize, text: &str, checked: bool| {
         AppendMenuW(m, MF_STRING | if checked { MF_CHECKED } else { 0 }, id, wide(text).as_ptr());
     };
-    item(popup, ID_WINDOW, "Open clickity", false);
+    item(popup, ID_WINDOW, "Open Clickity", false);
     item(popup, ID_OPEN, "Open sound pack (.zip)...", false);
     item(popup, ID_MUTE, "Mute", MUTED.load(Ordering::Relaxed));
     let volumes = CreatePopupMenu();
