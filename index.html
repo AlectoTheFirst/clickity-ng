@@ -117,6 +117,23 @@ a { color: inherit; }
     linear-gradient(115deg, #b3a1ff, var(--sky) 50%, #a9c8ff 100%); }
 .board-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .board-input { flex: 1 1 260px; min-width: 0; border: 0; border-radius: 999px; padding: 14px 22px; background: var(--paper); color: var(--ink); font: 500 16px var(--sans); }
+.pack-select { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px; border-radius: 999px; background: var(--paper); color: var(--muted); font: 11px var(--mono); text-transform: uppercase; }
+.pack-select select { max-width: 220px; border: 0; background: transparent; color: var(--ink); font: 500 14px var(--sans); text-transform: none; cursor: pointer; }
+/* sound pack menu (replaces the browser's own dropdown list) */
+.board-card { overflow: visible; }
+.board-card::after { border-radius: inherit; }
+.pack-select { position: relative; }
+.pack-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 8px 0; border: 0; background: none; color: var(--ink); font: 500 14px var(--sans); text-align: left; cursor: pointer; }
+.pack-trigger svg { flex: none; width: 12px; height: 12px; transition: transform .15s; }
+.pack-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pack-menu { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; width: max(100%, 300px); max-width: calc(100vw - 56px); padding: 6px; list-style: none; border-radius: 16px; background: var(--paper); box-shadow: 0 18px 44px rgba(13,13,15,.22), 0 0 0 1px var(--line); text-transform: none; }
+.pack-menu[hidden] { display: none; }
+.pack-menu li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 11px; color: var(--ink); font: 500 14px/1.3 var(--sans); cursor: pointer; outline: none; }
+.pack-menu li:hover, .pack-menu li:focus { background: #f3f3f5; }
+.pack-menu li:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+.pack-menu li[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.pack-menu li[aria-selected="true"]::after { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+@media (max-width: 860px) { .pack-select { flex: 1 1 100%; justify-content: space-between; } .pack-menu { left: 0; width: auto; max-width: none; } }
 .volume { display: flex; align-items: center; gap: 12px; padding: 0 20px; min-height: 52px; border-radius: 999px; background: var(--paper); text-transform: uppercase; }
 .volume input { width: 110px; accent-color: var(--ink); }
 .board { container-type: inline-size; }
@@ -222,7 +239,7 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     <div class="big"><span>Version</span><strong id="release-version">Loading…</strong></div>
     <div class="row"><span>Works on</span><span>Windows, macOS, Linux</span></div>
     <div class="row"><span>Typing recorded</span><span>Never</span></div>
-    <div class="row"><span>Downloads</span><span>872</span></div>
+    <div class="row"><span>Downloads</span><span>2.4k</span></div>
   </aside>
 
   <div>
@@ -297,6 +314,15 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     <div class="board-card">
       <div class="board-bar">
         <input class="board-input" id="board-input" type="text" placeholder="Start typing…" aria-label="Typing test" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <label class="pack-select">Sound pack
+          <select id="board-pack" aria-label="Choose a sound pack">
+            <option value="r2-d31a9c3e.zip">Orange Deluxe</option>
+            <option value="assets/Apex-Pro-TKL-Blue.zip">Apex Pro TKL</option>
+            <option value="assets/HyperX-Alloy-CherryMXBlue.zip">HyperX Alloy Cherry MX Blue</option>
+            <option value="assets/LogitechGPro-TKL.zip">Logitech G Pro TKL</option>
+            <option value="assets/Creamy-Thock.zip">Creamy Thock</option>
+          </select>
+        </label>
         <label class="volume mono">Volume <input id="board-volume" type="range" min="0" max="100" value="80"></label>
       </div>
       <div class="board"><div class="keys" id="keys" role="group" aria-label="On-screen keyboard"></div></div>
@@ -398,9 +424,9 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
 })();
 </script>
 <script>
-// Typing playground: plays the Mechvibes pack straight from its .zip.
+// Typing playground: plays the selected sound pack directly from its .zip.
 (function () {
-  var PACK = "r2-d31a9c3e.zip";
+  var packSelect = document.getElementById("board-pack");
   var keysEl = document.getElementById("keys"), input = document.getElementById("board-input");
   var volume = document.getElementById("board-volume"), status = document.getElementById("board-status");
   var section = document.getElementById("try");
@@ -459,35 +485,49 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     };
   }
 
-  var ctx, gain, audio, defs, loading;
+  var ctx, gain, audio, defs, loading, loadingPack, loadedPack, loadId = 0;
   function load() {
-    if (loading) return loading;
+    var pack = packSelect.value;
+    if (audio && loadedPack === pack) return Promise.resolve();
+    if (loading && loadingPack === pack) return loading;
+    var requestId = ++loadId;
     var AC = window.AudioContext || window.webkitAudioContext;
-    ctx = new AC();
-    gain = ctx.createGain();
-    gain.gain.value = volume.value / 100;
-    gain.connect(ctx.destination);
+    if (!ctx) {
+      ctx = new AC();
+      gain = ctx.createGain();
+      gain.gain.value = volume.value / 100;
+      gain.connect(ctx.destination);
+    }
+    loadingPack = pack;
     status.textContent = "Loading sound pack…";
-    loading = fetch(PACK).then(function (r) {
-      if (!r.ok) throw new Error("Could not fetch " + PACK + ": " + r.status);
+    loading = fetch(pack).then(function (r) {
+      if (!r.ok) throw new Error("Could not fetch " + pack + ": " + r.status);
       return r.arrayBuffer();
     }).then(function (buf) {
       var read = unzip(buf);
       return read("config.json").then(function (json) {
         var cfg = JSON.parse(new TextDecoder().decode(json));
-        defs = cfg.definitions;
         return read(cfg.audio_file).then(function (wav) {
           return new Promise(function (ok, fail) { ctx.decodeAudioData(wav, ok, fail); });
         }).then(function (decoded) {
+          if (requestId !== loadId) return;
           audio = decoded;
+          defs = cfg.definitions;
+          loadedPack = pack;
           status.textContent = "Sound pack: " + cfg.name;
         });
       });
     }).catch(function (error) {
+      if (requestId !== loadId) return;
       loading = null;
-      ctx.close();
-      status.textContent = location.protocol === "file:" ? "Sound needs a web server, not a file opened from disk" : "Sound could not load. Press a key to retry";
+      loadingPack = null;
+      status.textContent = location.protocol === "file:" ? "Sound needs a web server, not a file opened from disk" : "Sound pack could not load. Choose another pack or retry";
       console.error(error);
+    }).then(function () {
+      if (requestId === loadId) {
+        loading = null;
+        loadingPack = null;
+      }
     });
     return loading;
   }
@@ -571,6 +611,15 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
 
   volume.addEventListener("input", function () { if (gain) gain.gain.value = volume.value / 100; });
   input.addEventListener("focus", load);
+  packSelect.addEventListener("change", function () {
+    loadId++;
+    loading = null;
+    loadingPack = null;
+    loadedPack = null;
+    audio = null;
+    defs = null;
+    load();
+  });
 
   var dot = document.getElementById("clickity-dot");
   function playDotSound() {
@@ -590,6 +639,79 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     if (event.code === "Space" || event.code === "Enter") event.preventDefault();
     press(event.code);
   });
+})();
+</script>
+<script>
+// Site-styled menu for the sound pack choice. The hidden <select> still holds the value.
+(function () {
+  var select = document.getElementById("board-pack"), label = select.closest("label");
+  var wrap = document.createElement("div");
+  wrap.className = label.className;
+  while (label.firstChild) wrap.appendChild(label.firstChild);
+  label.replaceWith(wrap);
+  select.hidden = true;
+
+  var trigger = document.createElement("button");
+  trigger.type = "button"; trigger.className = "pack-trigger";
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.innerHTML = '<span></span><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>';
+  var menu = document.createElement("ul");
+  menu.className = "pack-menu"; menu.hidden = true;
+  menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-label", "Sound packs");
+  var items = Array.prototype.map.call(select.options, function (option, i) {
+    var li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.tabIndex = -1;
+    li.textContent = option.text;
+    li.addEventListener("click", function () { choose(i); });
+    menu.appendChild(li);
+    return li;
+  });
+  wrap.append(trigger, menu);
+
+  function sync() {
+    var name = select.options[select.selectedIndex].text;
+    trigger.firstChild.textContent = name;
+    trigger.setAttribute("aria-label", "Sound pack: " + name);
+    items.forEach(function (li, i) { li.setAttribute("aria-selected", i === select.selectedIndex); });
+  }
+  function open() {
+    menu.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    items[select.selectedIndex].focus();
+  }
+  function close(refocus) {
+    menu.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    if (refocus) trigger.focus();
+  }
+  function choose(i) {
+    var changed = i !== select.selectedIndex;
+    select.selectedIndex = i;
+    sync();
+    close(true);
+    if (changed) select.dispatchEvent(new Event("change"));
+  }
+
+  trigger.addEventListener("click", function () { if (menu.hidden) open(); else close(); });
+  wrap.addEventListener("keydown", function (e) {
+    var at = items.indexOf(e.target), key = e.key;
+    if (key === "Escape" && !menu.hidden) close(true);
+    else if (at < 0 && (key === "ArrowDown" || key === "ArrowUp")) open();
+    else if (at >= 0 && (key === "Enter" || key === " ")) choose(at);
+    else if (at >= 0 && key === "ArrowDown") items[Math.min(at + 1, items.length - 1)].focus();
+    else if (at >= 0 && key === "ArrowUp") items[Math.max(at - 1, 0)].focus();
+    else if (at >= 0 && key === "Home") items[0].focus();
+    else if (at >= 0 && key === "End") items[items.length - 1].focus();
+    else return;
+    e.preventDefault();
+    e.stopPropagation(); // menu navigation should not type on the demo keyboard
+  });
+  wrap.addEventListener("focusout", function (e) { if (!wrap.contains(e.relatedTarget)) close(); });
+  document.addEventListener("pointerdown", function (e) { if (!wrap.contains(e.target)) close(); });
+  sync();
 })();
 </script>
 <script>
