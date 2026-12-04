@@ -66,7 +66,12 @@ a { color: inherit; }
 
 .hero h2 { font-size: clamp(24px, 3vw, 34px); font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
 .hero h1 { font-size: clamp(76px, 19.5vw, 340px); font-weight: 700; letter-spacing: -.055em; line-height: .88; margin: 10px 0 0 -.04em; }
-.key { display: inline-block; width: .17em; height: .17em; border-radius: 12%; margin-left: .04em; background: rgba(13,13,15,.32); box-shadow: inset 0 -.03em 0 rgba(13,13,15,.2); }
+.key-wrap { position: relative; display: inline-block; width: .18em; height: .18em; margin-left: .05em; vertical-align: baseline; }
+.key { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 18%; appearance: none; background: var(--ink); box-shadow: 0 .012em .03em rgba(13,13,15,.3); cursor: pointer; font: inherit; line-height: 1; touch-action: manipulation; }
+.key::before { content: ""; position: absolute; inset: 7% 10% 18%; border-radius: 16%; background: var(--paper); box-shadow: inset 0 -.012em 0 #d6d6dc; transition: transform .06s, background .12s; }
+.key::after { content: ""; position: absolute; inset: -6px; }
+.key:hover::before { transform: translateY(4%); }
+.key:active::before { transform: translateY(14%); background: var(--orange); box-shadow: none; }
 .base { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 28px; padding-top: 22px; border-top: 1px solid rgba(13,13,15,.35); }
 .pill { display: inline-flex; align-items: center; gap: 12px; background: var(--paper); color: var(--ink); text-decoration: none; padding: 16px 26px; border-radius: 999px; font-size: 16px; font-weight: 500; transition: transform .15s; }
 .pill:hover { transform: translateY(-2px); }
@@ -202,11 +207,12 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
     <div class="big"><span>Version</span><strong id="release-version">Loading…</strong></div>
     <div class="row"><span>Works on</span><span>Windows, macOS, Linux</span></div>
     <div class="row"><span>Typing recorded</span><span>Never</span></div>
+    <div class="row"><span>Downloads</span><span>872</span></div>
   </aside>
 
   <div>
     <h2>Does your keyboard sound boring?</h2>
-    <h1>Clickity<span class="key" aria-hidden="true"></span></h1>
+    <h1>Clickity<span class="key-wrap"><button class="key" id="clickity-dot" type="button" aria-label="Play Clickity sound"></button></span></h1>
   </div>
 
   <div class="base">
@@ -546,6 +552,25 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
 
   volume.addEventListener("input", function () { if (gain) gain.gain.value = volume.value / 100; });
   input.addEventListener("focus", load);
+
+  var dot = document.getElementById("clickity-dot");
+  function playDotSound() {
+    var pending = audio ? Promise.resolve() : load();
+    if (ctx && ctx.state === "suspended") ctx.resume();
+    pending.then(function () { if (audio) play("Space", false); });
+  }
+  dot.addEventListener("pointerdown", function (event) {
+    if (event.button === 0) playDotSound();
+  });
+  dot.addEventListener("click", function (event) {
+    dot.focus();
+    if (event.detail === 0) playDotSound();
+  });
+  dot.addEventListener("keydown", function (event) {
+    if (!event.code || event.repeat) return;
+    if (event.code === "Space" || event.code === "Enter") event.preventDefault();
+    press(event.code);
+  });
 })();
 </script>
 <script>
