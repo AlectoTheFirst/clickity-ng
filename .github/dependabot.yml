@@ -7,7 +7,7 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
-        update-types: [minor, patch]
+        update-types: [patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
