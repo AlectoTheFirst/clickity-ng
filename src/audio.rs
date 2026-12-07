@@ -131,10 +131,7 @@ impl Mixer {
             // `Instant::now` reads the commpage clock on macOS and the vDSO
             // clock on Linux.
             let stamp = info.timestamp();
-            let ahead = stamp
-                .playback
-                .duration_since(&stamp.callback)
-                .unwrap_or_default();
+            let ahead = stamp.playback.duration_since(stamp.callback);
             let latency = at.elapsed() + ahead;
             let micros = u32::try_from(latency.as_micros()).unwrap_or(u32::MAX);
             LATENCY_US.store(micros, Ordering::Relaxed);
@@ -191,7 +188,7 @@ struct Output {
     paused: bool,
 }
 
-/// Opens a stream on the default output device. cpal starts the stream.
+/// Opens a stopped stream on the default output device.
 /// Runs on the audio control thread.
 fn open(pack: Arc<Pack>) -> Result<Output, String> {
     let device = cpal::default_host()
@@ -205,7 +202,7 @@ fn open(pack: Arc<Pack>) -> Result<Output, String> {
         pack,
         incoming,
         voices: [None; VOICES],
-        out_rate: config.sample_rate.0,
+        out_rate: config.sample_rate,
         out_channels: config.channels as usize,
     };
     fn build<T: SizedSample + FromSample<f32>>(
@@ -217,10 +214,14 @@ fn open(pack: Arc<Pack>) -> Result<Output, String> {
         let control = thread::current();
         device
             .build_output_stream(
-                config,
+                *config,
                 move |out: &mut [T], info: &cpal::OutputCallbackInfo| mixer.fill(out, info),
                 // Runs on a driver notification thread.
-                move |_| {
+                move |error: cpal::Error| {
+                    use cpal::ErrorKind as K;
+                    if matches!(error.kind(), K::Xrun | K::DeviceChanged | K::RealtimeDenied) {
+                        return;
+                    }
                     broken.store(true, Ordering::Release);
                     control.unpark();
                 },
@@ -240,23 +241,13 @@ fn open(pack: Arc<Pack>) -> Result<Output, String> {
         stream,
         play,
         broken,
-        paused: false,
+        paused: true,
     })
 }
 
-/// Opens a stream and pauses it at once, so that the next key only starts it.
+/// Opens a stopped stream, so that the next key only starts it.
 fn open_paused(pack: Arc<Pack>) -> Option<Output> {
-    match open(pack) {
-        Ok(mut output) if output.stream.pause().is_ok() => {
-            output.paused = true;
-            Some(output)
-        }
-        Ok(_) => None,
-        Err(e) => {
-            eprintln!("audio: {e}");
-            None
-        }
-    }
+    open(pack).map_err(|e| eprintln!("audio: {e}")).ok()
 }
 
 /// The audio control thread.
