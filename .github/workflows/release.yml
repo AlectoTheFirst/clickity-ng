@@ -12,25 +12,6 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    name: Windows installer (.exe)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build
-        run: cargo build --locked --release
-      - name: Package with Inno Setup
-        shell: pwsh
-        run: |
-          choco install innosetup -y --no-progress
-          if ($env:GITHUB_REF_NAME -match '^v?(\d+\.\d+\.\d+)') { $version = $Matches[1] } else { $version = "0.0.$env:GITHUB_RUN_NUMBER" }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DSourceDir=..\..\target\release" installer\windows\clickity.iss
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: Clickity-windows-x64.exe
-
   linux:
     name: Linux package (.deb)
     runs-on: ubuntu-22.04
@@ -95,7 +76,7 @@ jobs:
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, macos]
+    needs: [linux, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

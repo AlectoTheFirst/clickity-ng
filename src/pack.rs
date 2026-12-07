@@ -44,12 +44,10 @@ impl Pack {
         (!list.is_empty()).then(|| list[random % list.len()])
     }
 
-    #[cfg_attr(windows, allow(dead_code))]
     pub fn pcm_bytes(&self) -> usize {
         self.clips.iter().map(|c| c.data.len() * 2).sum()
     }
 
-    #[cfg_attr(windows, allow(dead_code))]
     pub fn defined_keys(&self) -> usize {
         self.down.iter().filter(|l| !l.is_empty()).count()
     }

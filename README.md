@@ -9,7 +9,6 @@ Get the latest installer from the [Releases page](https://github.com/frypan05/cl
 
 | System | File | Direct link |
 | --- | --- | --- |
-| Windows 10/11 | `Clickity-windows-x64.exe` | [download](https://github.com/frypan05/clickity/releases/latest/download/Clickity-windows-x64.exe) |
 | macOS 11+ (Intel and Apple Silicon) | `Clickity-macos-universal.dmg` | [download](https://github.com/frypan05/clickity/releases/latest/download/Clickity-macos-universal.dmg) |
 | Linux (Debian, Ubuntu, Mint) | `Clickity-linux-amd64.deb` | [download](https://github.com/frypan05/clickity/releases/latest/download/Clickity-linux-amd64.deb) |
 
@@ -19,7 +18,6 @@ You also need a Mechvibes sound pack `.zip` (do not unzip it).
 1. Visit [Mechvibes](https://mechvibes.com/) and download a keyboard sound pack compatible with Mechvibes 2 or 3.
 2. Keep the pack as a `.zip` file. **Do not extract it.**
 3. Load that ZIP in Clickity:
-   - **Windows:** Open Clickity from the Start menu and choose **Choose ZIP**. Clickity remembers the pack location, so leave the ZIP where it is.
    - **Linux:** Run `clickity "/path/to/your-pack.zip"`.
    - **macOS:** Run `clickity "/path/to/your-pack.zip"` in Terminal.
 
@@ -30,16 +28,6 @@ clickity "$HOME/Downloads/my-sound-pack.zip"
 ```
 
 Clickity supports keyboard packs in Mechvibes 2 (`single` and `multi`) and Mechvibes 3 formats. Packs may include press/release sounds and randomized variants.
-
-## Windows
-1. Run `Clickity-windows-x64.exe` and follow the installer (no admin rights needed).
-2. Open Clickity from the Start menu and choose your sound pack `.zip`.
-3. The tray icon (near the clock) has: open another pack, mute, volume, start with Windows, quit.
-
-The selected pack name is shown in the app. Settings are in `%APPDATA%\keythock\settings.txt`; keep the zip where it is so it can be loaded on the next start.
-
-- SmartScreen may warn because the exe is unsigned ("More info" then "Run anyway").
-- Windows does not pass keys typed into "Run as administrator" windows to normal apps, so those are silent.
 
 ## macOS
 1. Open the `.dmg` and drag **Clickity** onto **Applications**.
@@ -63,7 +51,7 @@ Or from a terminal:
 - Waits on the operating system for keys; nothing polls.
 - The audio stream pauses about 1.5 s after the last sound and closes after 30 s.
 - Only the audio that keys actually play is kept in memory (16-bit, mono when possible).
-- Only listens to the keyboard (Raw Input / evdev). Nothing is logged, saved or sent.
+- Only listens to the keyboard (event tap / evdev). Nothing is logged, saved or sent.
 
 ## Pack formats
 Mechvibes 2 (`single` and `multi`, including `-up` release sounds and `{0-4}` random files)
