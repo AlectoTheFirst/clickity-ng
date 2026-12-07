@@ -1,14 +1,16 @@
 # Clickity (fork)
 
-This repository is a fork of [frypan05/clickity](https://github.com/frypan05/clickity). Clickity plays the sounds of a Mechvibes keyboard sound pack while you type.
+Clickity plays the sounds of a Mechvibes keyboard sound pack while you type.
 
-The fork differs from the upstream project:
+The original code of Clickity is at [frypan05/clickity](https://github.com/frypan05/clickity). This repository is an independent fork of that code. It does not send changes back to the original project.
+
+The fork differs from the original project:
 
 - The fork has no Windows support.
 - On macOS, Clickity is a menu bar app with a listen-only event tap. It needs the Input Monitoring permission and no Accessibility permission.
 - The macOS app needs macOS 26 or later. The binary is universal for Apple silicon and Intel Macs.
 - On macOS, a local script builds, signs and notarizes the app. CI only runs fmt, clippy and the tests on macOS and Linux.
-- The fork publishes no releases. The upstream repository has no license, so the owner of the fork builds the app for their own use.
+- The fork publishes no releases. The original repository has no license, so the owner of the fork builds the app for their own use.
 
 ## Sound packs
 1. Download a keyboard sound pack for Mechvibes 2 or 3 from [Mechvibes](https://mechvibes.com/).
@@ -78,3 +80,6 @@ For a menu entry, copy `clickity` and `installer/linux/clickity-launcher` to a d
 - The audio stream pauses 1.5 s after the last sound ends. On Linux it closes 30 s later. On macOS it stays open and paused until the default output device changes. A paused stream uses no CPU.
 - Clickity keeps only the audio that keys play, as 16-bit samples. It keeps 1 channel when the 2 channels of a sound are the same.
 - Clickity only listens to the keyboard, with an event tap on macOS and evdev on Linux. It does not record, save or send typed text.
+
+## Credit
+[frypan05](https://github.com/frypan05) wrote Clickity at [frypan05/clickity](https://github.com/frypan05/clickity). This fork keeps the pack loader, the key tables, the mixer and the Linux front end of that project, with changes. The sound pack format comes from [Mechvibes](https://mechvibes.com/).
