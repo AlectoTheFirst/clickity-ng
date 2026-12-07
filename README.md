@@ -33,7 +33,7 @@ Clickity needs macOS 26 or later.
 
 1. Open the `.dmg` and drag **Clickity** onto **Applications**.
 2. Open Clickity and choose your sound pack `.zip`.
-3. When macOS asks, allow Clickity to receive keystrokes. The permission is in **System Settings > Privacy & Security > Input Monitoring**.
+3. In the Clickity menu in the menu bar, choose **Allow Input Monitoring…** and turn on Clickity in **System Settings > Privacy & Security > Input Monitoring**. Then choose **Quit & Reopen**.
 
 Clickity has a keyboard icon in the menu bar and no Dock icon. The menu shows the pack name and has these items: Choose pack, Mute, Volume, Start at login and Quit Clickity. If the permission is missing, the icon changes to a warning sign and the menu has the item **Allow Input Monitoring…**. Clickity only listens to keys. It does not record or send typed text.
 
