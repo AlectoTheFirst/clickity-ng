@@ -1,13 +1,13 @@
 //! Linux front end: reads keyboards from /dev/input (works on X11 and Wayland).
 //! Everything sleeps in poll() until a key is pressed or a device is plugged in.
 
-use crate::audio::{self, Msg, VOLUME};
+use crate::audio::{self, Keys, Msg, Options, VOLUME};
 use crate::{keys, pack};
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
-use std::sync::{atomic::Ordering, mpsc::Sender, Arc};
+use std::sync::{atomic::Ordering, Arc};
 use std::time::Duration;
 
 const USAGE: &str = "usage: clickity PACK.zip [--volume 0-200] [--demo | --check]";
@@ -16,10 +16,25 @@ fn scancode(code: u16) -> Option<u8> {
     const E: u8 = 128;
     Some(match code {
         1..=88 => code as u8,
-        96 => E | 0x1C, 97 => E | 0x1D, 98 => E | 0x35, 99 => E | 0x37, 100 => E | 0x38,
-        102 => E | 0x47, 103 => E | 0x48, 104 => E | 0x49, 105 => E | 0x4B, 106 => E | 0x4D,
-        107 => E | 0x4F, 108 => E | 0x50, 109 => E | 0x51, 110 => E | 0x52, 111 => E | 0x53,
-        119 => E | 0x45, 125 => E | 0x5B, 126 => E | 0x5C, 127 => E | 0x5D,
+        96 => E | 0x1C,
+        97 => E | 0x1D,
+        98 => E | 0x35,
+        99 => E | 0x37,
+        100 => E | 0x38,
+        102 => E | 0x47,
+        103 => E | 0x48,
+        104 => E | 0x49,
+        105 => E | 0x4B,
+        106 => E | 0x4D,
+        107 => E | 0x4F,
+        108 => E | 0x50,
+        109 => E | 0x51,
+        110 => E | 0x52,
+        111 => E | 0x53,
+        119 => E | 0x45,
+        125 => E | 0x5B,
+        126 => E | 0x5C,
+        127 => E | 0x5D,
         _ => return None,
     })
 }
@@ -36,11 +51,19 @@ fn is_keyboard(file: &File) -> bool {
 fn keyboards() -> (Vec<File>, bool) {
     let mut found = Vec::new();
     let mut denied = false;
-    for entry in std::fs::read_dir("/dev/input").into_iter().flatten().flatten() {
+    for entry in std::fs::read_dir("/dev/input")
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
         if !entry.file_name().to_string_lossy().starts_with("event") {
             continue;
         }
-        match OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(entry.path()) {
+        match OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(entry.path())
+        {
             Ok(f) if is_keyboard(&f) => found.push(f),
             Ok(_) => {}
             Err(e) => denied |= e.kind() == std::io::ErrorKind::PermissionDenied,
@@ -49,9 +72,15 @@ fn keyboards() -> (Vec<File>, bool) {
     (found, denied)
 }
 
-fn listen(tx: Sender<Msg>) {
+fn listen(mut sender: Keys) {
     let watch = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-    unsafe { libc::inotify_add_watch(watch, c"/dev/input".as_ptr(), libc::IN_CREATE | libc::IN_ATTRIB) };
+    unsafe {
+        libc::inotify_add_watch(
+            watch,
+            c"/dev/input".as_ptr(),
+            libc::IN_CREATE | libc::IN_ATTRIB,
+        )
+    };
     loop {
         let (mut devices, denied) = keyboards();
         if devices.is_empty() {
@@ -61,8 +90,15 @@ fn listen(tx: Sender<Msg>) {
             }
             eprintln!("waiting for a keyboard...");
         }
-        let mut fds: Vec<libc::pollfd> = devices.iter().map(|d| d.as_raw_fd()).chain([watch])
-            .map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 })
+        let mut fds: Vec<libc::pollfd> = devices
+            .iter()
+            .map(|d| d.as_raw_fd())
+            .chain([watch])
+            .map(|fd| libc::pollfd {
+                fd,
+                events: libc::POLLIN,
+                revents: 0,
+            })
             .collect();
         'poll: loop {
             if unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, -1) } < 0 {
@@ -83,13 +119,16 @@ fn listen(tx: Sender<Msg>) {
                 }
                 const SIZE: usize = std::mem::size_of::<libc::input_event>();
                 let mut buf = [0u8; SIZE * 32];
-                let Ok(n) = device.read(&mut buf) else { continue };
-                for chunk in buf[..n].chunks_exact(SIZE) {
-                    let ev: libc::input_event = unsafe { std::ptr::read_unaligned(chunk.as_ptr().cast()) };
+                let Ok(n) = device.read(&mut buf) else {
+                    continue;
+                };
+                for chunk in buf[..n].as_chunks::<SIZE>().0 {
+                    let ev: libc::input_event =
+                        unsafe { std::ptr::read_unaligned(chunk.as_ptr().cast()) };
                     // type 1 = key; value 1 = press, 0 = release, 2 = auto-repeat (ignored)
                     if ev.type_ == 1 && ev.value < 2 {
                         if let Some(key) = scancode(ev.code) {
-                            let _ = tx.send(Msg::Key { key, pressed: ev.value == 1 });
+                            sender.send(key, ev.value == 1);
                         }
                     }
                 }
@@ -113,7 +152,9 @@ pub fn run() {
             _ => path = Some(a),
         }
     }
-    let Some(path) = path else { return eprintln!("{USAGE}") };
+    let Some(path) = path else {
+        return eprintln!("{USAGE}");
+    };
     let pack = match pack::load(path.as_ref()) {
         Ok(p) => Arc::new(p),
         Err(e) => {
@@ -121,7 +162,13 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    println!("{}: {} keys, {} sounds, {} KB of audio in memory", pack.name, pack.defined_keys(), pack.clips.len(), pack.pcm_bytes() / 1024);
+    println!(
+        "{}: {} keys, {} sounds, {} KB of audio in memory",
+        pack.name,
+        pack.defined_keys(),
+        pack.clips.len(),
+        pack.pcm_bytes() / 1024
+    );
     if check {
         return;
     }
@@ -131,13 +178,16 @@ pub fn run() {
         libc::mallopt(libc::M_ARENA_MAX, 1);
         libc::malloc_trim(0);
     }
-    let tx = audio::start();
-    let _ = tx.send(Msg::Load(pack));
+    let (audio, mut sender) = audio::start(Options {
+        keep_open: false,
+        thread_setup: || {},
+    });
+    audio.send(Msg::Load(pack));
     if demo {
         for name in ["KeyH", "KeyE", "KeyL", "KeyL", "KeyO", "Space", "Enter"] {
             let key = keys::from_name(name).unwrap();
             for pressed in [true, false] {
-                let _ = tx.send(Msg::Key { key, pressed });
+                sender.send(key, pressed);
                 std::thread::sleep(Duration::from_millis(90));
             }
         }
@@ -146,5 +196,5 @@ pub fn run() {
             std::thread::park();
         }
     }
-    listen(tx);
+    listen(sender);
 }
