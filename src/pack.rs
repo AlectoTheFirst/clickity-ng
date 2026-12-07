@@ -9,8 +9,11 @@ use std::fs::File;
 use std::io::{Cursor, Read};
 use std::path::Path;
 use symphonia::core::{
-    audio::SampleBuffer, codecs::DecoderOptions, errors::Error as SymError, formats::FormatOptions,
-    io::MediaSourceStream, meta::MetadataOptions, probe::Hint,
+    codecs::{audio::AudioDecoderOptions, CodecParameters},
+    errors::Error as SymError,
+    formats::{probe::Hint, FormatOptions, TrackType},
+    io::MediaSourceStream,
+    meta::MetadataOptions,
 };
 
 const MAX_ENTRY: u64 = 64 * 1024 * 1024;
@@ -268,32 +271,35 @@ fn decode(
         hint.with_extension(&ext.to_lowercase());
     }
     let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
-    let options = FormatOptions {
-        enable_gapless: true,
-        ..Default::default()
-    };
     let mut format = symphonia::default::get_probe()
-        .format(&hint, stream, &options, &MetadataOptions::default())
-        .map_err(|e| format!("{file}: unsupported audio ({e})"))?
-        .format;
+        .probe(
+            &hint,
+            stream,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .map_err(|e| format!("{file}: unsupported audio ({e})"))?;
     let track = format
-        .default_track()
+        .default_track(TrackType::Audio)
         .ok_or_else(|| format!("{file}: no audio track"))?;
     let id = track.id;
+    let Some(CodecParameters::Audio(params)) = &track.codec_params else {
+        return Err(format!("{file}: no audio track"));
+    };
     let mut decoder = symphonia::default::get_codecs()
-        .make(&track.codec_params, &DecoderOptions::default())
+        .make_audio_decoder(params, &AudioDecoderOptions::default().gapless(true))
         .map_err(|e| format!("{file}: unsupported codec ({e})"))?;
 
     let mut clips: Vec<Vec<i16>> = wanted.iter().map(|_| Vec::new()).collect();
     let (mut rate, mut channels, mut position) = (0u32, 0usize, 0u64);
-    let mut buffer: Option<SampleBuffer<i16>> = None;
+    let mut samples: Vec<i16> = Vec::new();
     loop {
         let packet = match format.next_packet() {
-            Ok(p) => p,
-            Err(SymError::IoError(_)) => break, // end of file
+            Ok(Some(p)) => p,
+            Ok(None) | Err(SymError::IoError(_)) => break, // end of file
             Err(e) => return Err(format!("{file}: {e}")),
         };
-        if packet.track_id() != id {
+        if packet.track_id != id {
             continue;
         }
         let audio = match decoder.decode(&packet) {
@@ -301,16 +307,12 @@ fn decode(
             Err(SymError::DecodeError(_)) => continue,
             Err(e) => return Err(format!("{file}: {e}")),
         };
-        let spec = *audio.spec();
-        rate = spec.rate;
-        channels = spec.channels.count();
-        let needed = audio.capacity() * channels;
-        if buffer.as_ref().is_none_or(|b| b.capacity() < needed) {
-            buffer = Some(SampleBuffer::new(audio.capacity() as u64, spec));
+        rate = audio.spec().rate();
+        channels = audio.spec().channels().count();
+        if channels == 0 {
+            continue;
         }
-        let buffer = buffer.as_mut().unwrap();
-        buffer.copy_interleaved_ref(audio);
-        let samples = buffer.samples();
+        audio.copy_to_vec_interleaved(&mut samples);
         let frames = (samples.len() / channels) as u64;
         let keep = channels.min(2);
         for (clip, (_, range)) in clips.iter_mut().zip(wanted) {
@@ -357,7 +359,8 @@ pub fn load(path: &Path) -> Result<Pack> {
     let names: Vec<String> = (0..zip.len())
         .map(|i| {
             zip.by_index_raw(i)
-                .map(|f| normalise(f.name()))
+                .ok()
+                .and_then(|f| f.name().ok().map(|n| normalise(&n)))
                 .unwrap_or_default()
         })
         .collect();
