@@ -9,7 +9,6 @@ Get the latest installer from the [Releases page](https://github.com/frypan05/cl
 
 | System | File | Direct link |
 | --- | --- | --- |
-| macOS 11+ (Intel and Apple Silicon) | `Clickity-macos-universal.dmg` | [download](https://github.com/frypan05/clickity/releases/latest/download/Clickity-macos-universal.dmg) |
 | Linux (Debian, Ubuntu, Mint) | `Clickity-linux-amd64.deb` | [download](https://github.com/frypan05/clickity/releases/latest/download/Clickity-linux-amd64.deb) |
 
 You also need a Mechvibes sound pack `.zip` (do not unzip it).
@@ -19,7 +18,7 @@ You also need a Mechvibes sound pack `.zip` (do not unzip it).
 2. Keep the pack as a `.zip` file. **Do not extract it.**
 3. Load that ZIP in Clickity:
    - **Linux:** Run `clickity "/path/to/your-pack.zip"`.
-   - **macOS:** Run `clickity "/path/to/your-pack.zip"` in Terminal.
+   - **macOS:** Choose **Choose pack…** in the Clickity menu in the menu bar.
 
 Replace the example path with the location where you saved the downloaded pack. For example:
 
@@ -30,12 +29,33 @@ clickity "$HOME/Downloads/my-sound-pack.zip"
 Clickity supports keyboard packs in Mechvibes 2 (`single` and `multi`) and Mechvibes 3 formats. Packs may include press/release sounds and randomized variants.
 
 ## macOS
-1. Open the `.dmg` and drag **Clickity** onto **Applications**.
-2. The first time, right-click Clickity in Applications and choose **Open** (the app is not notarized, so a plain double-click is blocked once).
-3. Choose your sound pack `.zip` when asked.
-4. Allow Clickity under **System Settings > Privacy & Security > Accessibility** so it can hear key presses, then open it again.
+Clickity needs macOS 26 or later.
 
-It runs in the background with no Dock icon. To stop it: `pkill clickity-bin` in Terminal, or quit it from Activity Monitor. The app does not record or send typed text.
+1. Open the `.dmg` and drag **Clickity** onto **Applications**.
+2. Open Clickity and choose your sound pack `.zip`.
+3. When macOS asks, allow Clickity to receive keystrokes. The permission is in **System Settings > Privacy & Security > Input Monitoring**.
+
+Clickity has a keyboard icon in the menu bar and no Dock icon. The menu shows the pack name and has these items: Choose pack, Mute, Volume, Start at login and Quit Clickity. If the permission is missing, the icon changes to a warning sign and the menu has the item **Allow Input Monitoring…**. Clickity only listens to keys. It does not record or send typed text.
+
+Apps that tap the audio of other apps, such as SoundSource, add 200 to 330 ms to the first sound after 4 s or more of silence. Without such an app, the first sound after a pause comes about 37 ms after the key on an M1 Pro.
+
+The settings are in `~/Library/Application Support/Clickity/settings.txt`. Keep the pack `.zip` where it is, because Clickity loads it from that path at each start.
+
+From a terminal:
+
+    Clickity.app/Contents/MacOS/Clickity pack.zip --check     # only check that the pack loads
+    Clickity.app/Contents/MacOS/Clickity pack.zip --latency   # measure the time from a key to its sound
+
+### Build a signed disk image
+`installer/macos/release-local.sh` builds the universal app, signs it with a Developer ID Application certificate and the Hardened Runtime, makes and signs the `.dmg`, notarizes it and staples the ticket. It needs Xcode, the Rust targets `aarch64-apple-darwin` and `x86_64-apple-darwin`, and these environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `CLICKITY_BUNDLE_ID` | The bundle identifier. Use the same value for every build, or macOS asks for Input Monitoring again after an update. |
+| `CLICKITY_NOTARY_PROFILE` | A keychain profile from `xcrun notarytool store-credentials`. |
+| `CLICKITY_SIGN_IDENTITY` | Optional. The SHA-1 hash or the name of the signing identity. The default is the only Developer ID Application identity in the keychain. |
+
+The disk image is in `target/release-local/`.
 
 ## Linux
 1. Install the package: `sudo apt install ./Clickity-linux-amd64.deb`
@@ -49,7 +69,7 @@ Or from a terminal:
 
 ## Why it is light
 - Waits on the operating system for keys; nothing polls.
-- The audio stream pauses about 1.5 s after the last sound and closes after 30 s.
+- The audio stream pauses about 1.5 s after the last sound. On Linux it closes after 30 s. On macOS it stays open and paused until the default output device changes.
 - Only the audio that keys actually play is kept in memory (16-bit, mono when possible).
 - Only listens to the keyboard (event tap / evdev). Nothing is logged, saved or sent.
 

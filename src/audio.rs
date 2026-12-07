@@ -1,23 +1,93 @@
 //! Mixing and the output stream. The stream is paused as soon as nothing is
-//! playing, and closed after a while, so an idle keyboard costs no CPU.
+//! playing, so an idle keyboard costs no CPU.
+//!
+//! Threads:
+//! - The keyboard thread of the front end calls [`Keys::send`].
+//! - The "audio" control thread runs [`run`]. It opens, starts, pauses and
+//!   closes the stream, and turns key events into clips.
+//! - The render thread of the audio driver runs [`Mixer::fill`].
 
 use crate::pack::Pack;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::Arc;
-use std::time::Duration;
+use std::thread::{self, Thread};
+use std::time::{Duration, Instant};
 
 const VOICES: usize = 24;
-const PAUSE_AFTER: Duration = Duration::from_millis(1500); // after the last sound ends
-const CLOSE_AFTER: Duration = Duration::from_secs(30); // also picks up a new default device
+const KEY_QUEUE: usize = 256;
+const CLIP_QUEUE: usize = 64;
+/// The time from the end of the last sound to the pause of the stream.
+pub const PAUSE_AFTER: Duration = Duration::from_millis(1500);
+/// The time from the pause to the close of the stream, if `keep_open` is false.
+const CLOSE_AFTER: Duration = Duration::from_secs(30);
 
 pub static VOLUME: AtomicU32 = AtomicU32::new(70); // percent
+/// The time from the latest key event to the first sample of its sound in
+/// the output buffer, in microseconds.
+pub static LATENCY_US: AtomicU32 = AtomicU32::new(0);
 
 pub enum Msg {
-    Key { key: u8, pressed: bool },
     Load(Arc<Pack>),
+    /// The default output device changed. Only the macOS front end sends it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    DeviceChanged,
+}
+
+pub struct Options {
+    /// If true, the stream opens when a pack loads and stays open while it
+    /// is paused. A device change or a stream error opens a new stream. If
+    /// false, the stream opens at the first key and closes after
+    /// `CLOSE_AFTER` in the paused state.
+    pub keep_open: bool,
+    /// Runs first on the audio control thread.
+    pub thread_setup: fn(),
+}
+
+#[derive(Clone, Copy)]
+struct KeyEvent {
+    key: u8,
+    pressed: bool,
+    at: Instant,
+}
+
+/// The producer end of the key queue. Only one thread owns it.
+pub struct Keys {
+    queue: rtrb::Producer<KeyEvent>,
+    audio: Thread,
+}
+
+impl Keys {
+    /// Pushes a key event to a wait-free queue and wakes the audio control
+    /// thread. It does not allocate or lock. The wake is a syscall only if
+    /// the control thread sleeps. A full queue drops the event.
+    pub fn send(&mut self, key: u8, pressed: bool) {
+        let event = KeyEvent {
+            key,
+            pressed,
+            at: Instant::now(),
+        };
+        if self.queue.push(event).is_ok() {
+            self.audio.unpark();
+        }
+    }
+}
+
+/// The control handle of the audio thread. Any thread can use it.
+#[derive(Clone)]
+pub struct Audio {
+    inbox: Sender<Msg>,
+    thread: Thread,
+}
+
+impl Audio {
+    pub fn send(&self, msg: Msg) {
+        if self.inbox.send(msg).is_ok() {
+            self.thread.unpark();
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -28,16 +98,21 @@ struct Voice {
 
 struct Mixer {
     pack: Arc<Pack>,
-    incoming: Receiver<u16>,
+    incoming: rtrb::Consumer<(u16, Instant)>,
     voices: [Option<Voice>; VOICES],
     out_rate: u32,
     out_channels: usize,
 }
 
 impl Mixer {
-    /// Runs on the audio thread: no locks, no allocation.
-    fn fill<T: SizedSample + FromSample<f32>>(&mut self, out: &mut [T]) {
-        while let Ok(clip) = self.incoming.try_recv() {
+    /// Runs on the render thread: no locks, no allocation, no syscalls.
+    fn fill<T: SizedSample + FromSample<f32>>(
+        &mut self,
+        out: &mut [T],
+        info: &cpal::OutputCallbackInfo,
+    ) {
+        let mut started = None;
+        while let Ok((clip, at)) = self.incoming.pop() {
             // Use a free voice, else replace the one that has played longest.
             let slot = self
                 .voices
@@ -49,6 +124,20 @@ impl Mixer {
                         .unwrap_or(0)
                 });
             self.voices[slot] = Some(Voice { clip, pos: 0 });
+            started = Some(at);
+        }
+        if let Some(at) = started {
+            // A new voice starts at the first frame of this buffer.
+            // `Instant::now` reads the commpage clock on macOS and the vDSO
+            // clock on Linux.
+            let stamp = info.timestamp();
+            let ahead = stamp
+                .playback
+                .duration_since(&stamp.callback)
+                .unwrap_or_default();
+            let latency = at.elapsed() + ahead;
+            let micros = u32::try_from(latency.as_micros()).unwrap_or(u32::MAX);
+            LATENCY_US.store(micros, Ordering::Relaxed);
         }
         let gain = VOLUME.load(Ordering::Relaxed) as f32 / 100.0 / 32768.0;
         for frame in out.chunks_mut(self.out_channels) {
@@ -97,18 +186,20 @@ impl Mixer {
 
 struct Output {
     stream: cpal::Stream,
-    play: SyncSender<u16>,
+    play: rtrb::Producer<(u16, Instant)>,
     broken: Arc<AtomicBool>,
     paused: bool,
 }
 
+/// Opens a stream on the default output device. cpal starts the stream.
+/// Runs on the audio control thread.
 fn open(pack: Arc<Pack>) -> Result<Output, String> {
     let device = cpal::default_host()
         .default_output_device()
         .ok_or("no audio output device")?;
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let config = supported.config();
-    let (play, incoming) = mpsc::sync_channel(64);
+    let (play, incoming) = rtrb::RingBuffer::new(CLIP_QUEUE);
     let broken = Arc::new(AtomicBool::new(false));
     let mixer = Mixer {
         pack,
@@ -123,11 +214,16 @@ fn open(pack: Arc<Pack>) -> Result<Output, String> {
         mut mixer: Mixer,
         broken: Arc<AtomicBool>,
     ) -> Result<cpal::Stream, String> {
+        let control = thread::current();
         device
             .build_output_stream(
                 config,
-                move |out: &mut [T], _: &cpal::OutputCallbackInfo| mixer.fill(out),
-                move |_| broken.store(true, Ordering::Relaxed),
+                move |out: &mut [T], info: &cpal::OutputCallbackInfo| mixer.fill(out, info),
+                // Runs on a driver notification thread.
+                move |_| {
+                    broken.store(true, Ordering::Release);
+                    control.unpark();
+                },
                 None,
             )
             .map_err(|e| e.to_string())
@@ -148,84 +244,139 @@ fn open(pack: Arc<Pack>) -> Result<Output, String> {
     })
 }
 
-fn run(inbox: Receiver<Msg>) {
-    let mut pack: Option<Arc<Pack>> = None;
-    let mut output: Option<Output> = None;
-    let mut random = 0x2545_F491u32;
-    let mut tail = Duration::ZERO; // longest clip in the pack
-    loop {
-        // With no stream open this blocks until a key arrives.
-        let wait = output.as_ref().map(|o| {
-            if o.paused {
-                CLOSE_AFTER
-            } else {
-                tail + PAUSE_AFTER
-            }
-        });
-        let msg = match wait {
-            None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
-            Some(d) => inbox.recv_timeout(d),
-        };
-        match msg {
-            Ok(Msg::Load(new)) => {
-                output = None;
-                tail = new
-                    .clips
-                    .iter()
-                    .map(|c| {
-                        Duration::from_secs_f64(
-                            c.data.len() as f64 / c.channels as f64 / c.rate as f64,
-                        )
-                    })
-                    .max()
-                    .unwrap_or_default();
-                pack = Some(new);
-            }
-            Ok(Msg::Key { key, pressed }) => {
-                let Some(p) = &pack else { continue };
-                random ^= random << 13;
-                random ^= random >> 17;
-                random ^= random << 5;
-                let Some(clip) = p.pick(key, pressed, random as usize) else {
-                    continue;
-                };
-                if output
-                    .as_ref()
-                    .is_some_and(|o| o.broken.load(Ordering::Relaxed))
-                {
-                    output = None;
-                }
-                if output.is_none() {
-                    match open(p.clone()) {
-                        Ok(o) => output = Some(o),
-                        Err(e) => eprintln!("audio: {e}"),
-                    }
-                }
-                if let Some(o) = &mut output {
-                    let _ = o.play.try_send(clip);
-                    if o.stream.play().is_err() {
-                        output = None;
-                    } else {
-                        o.paused = false;
-                    }
-                }
-            }
-            Err(RecvTimeoutError::Timeout) => match &mut output {
-                // Some drivers cannot pause; close the stream for those.
-                Some(o) if !o.paused && o.stream.pause().is_ok() => o.paused = true,
-                _ => output = None,
-            },
-            Err(RecvTimeoutError::Disconnected) => return,
+/// Opens a stream and pauses it at once, so that the next key only starts it.
+fn open_paused(pack: Arc<Pack>) -> Option<Output> {
+    match open(pack) {
+        Ok(mut output) if output.stream.pause().is_ok() => {
+            output.paused = true;
+            Some(output)
+        }
+        Ok(_) => None,
+        Err(e) => {
+            eprintln!("audio: {e}");
+            None
         }
     }
 }
 
-pub fn start() -> Sender<Msg> {
-    let (tx, rx) = mpsc::channel();
-    std::thread::Builder::new()
+/// The audio control thread.
+fn run(inbox: Receiver<Msg>, mut keys: rtrb::Consumer<KeyEvent>, options: Options) {
+    (options.thread_setup)();
+    let keep_open = options.keep_open;
+    let mut pack: Option<Arc<Pack>> = None;
+    let mut output: Option<Output> = None;
+    let mut random = 0x2545_F491u32;
+    let mut tail = Duration::ZERO; // longest clip in the pack
+    let mut deadline: Option<Instant> = None;
+    loop {
+        // With no deadline this sleeps until a key or a message arrives.
+        match deadline {
+            None => thread::park(),
+            Some(d) => thread::park_timeout(d.saturating_duration_since(Instant::now())),
+        }
+
+        let mut reopen = false;
+        loop {
+            match inbox.try_recv() {
+                Ok(Msg::Load(new)) => {
+                    tail = new
+                        .clips
+                        .iter()
+                        .map(|c| {
+                            Duration::from_secs_f64(
+                                c.data.len() as f64 / c.channels as f64 / c.rate as f64,
+                            )
+                        })
+                        .max()
+                        .unwrap_or_default();
+                    pack = Some(new);
+                    output = None;
+                    deadline = None;
+                    reopen = keep_open;
+                }
+                Ok(Msg::DeviceChanged) => {
+                    output = None;
+                    deadline = None;
+                    reopen = keep_open;
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return,
+            }
+        }
+        if output
+            .as_ref()
+            .is_some_and(|o| o.broken.load(Ordering::Acquire))
+        {
+            output = None;
+            deadline = None;
+            reopen = keep_open;
+        }
+        if reopen {
+            output = pack.clone().and_then(open_paused);
+        }
+
+        while let Ok(event) = keys.pop() {
+            if VOLUME.load(Ordering::Relaxed) == 0 {
+                continue;
+            }
+            let Some(p) = &pack else { continue };
+            random ^= random << 13;
+            random ^= random >> 17;
+            random ^= random << 5;
+            let Some(clip) = p.pick(event.key, event.pressed, random as usize) else {
+                continue;
+            };
+            if output.is_none() {
+                match open(p.clone()) {
+                    Ok(o) => output = Some(o),
+                    Err(e) => eprintln!("audio: {e}"),
+                }
+            }
+            let Some(o) = &mut output else { continue };
+            let _ = o.play.push((clip, event.at));
+            if o.paused {
+                if o.stream.play().is_err() {
+                    output = None;
+                    continue;
+                }
+                o.paused = false;
+            }
+            deadline = Some(Instant::now() + tail + PAUSE_AFTER);
+        }
+
+        if deadline.is_some_and(|d| Instant::now() >= d) {
+            deadline = match &mut output {
+                Some(o) if !o.paused && o.stream.pause().is_ok() => {
+                    o.paused = true;
+                    (!keep_open).then(|| Instant::now() + CLOSE_AFTER)
+                }
+                // A paused stream after CLOSE_AFTER, or a driver that cannot pause.
+                _ => {
+                    output = None;
+                    None
+                }
+            };
+        }
+    }
+}
+
+/// Starts the audio control thread.
+pub fn start(options: Options) -> (Audio, Keys) {
+    let (inbox_tx, inbox_rx) = mpsc::channel();
+    let (key_tx, key_rx) = rtrb::RingBuffer::new(KEY_QUEUE);
+    let handle = thread::Builder::new()
         .name("audio".into())
         .stack_size(256 * 1024)
-        .spawn(move || run(rx))
+        .spawn(move || run(inbox_rx, key_rx, options))
         .expect("cannot start the audio thread");
-    tx
+    let thread = handle.thread().clone();
+    let audio = Audio {
+        inbox: inbox_tx,
+        thread: thread.clone(),
+    };
+    let keys = Keys {
+        queue: key_tx,
+        audio: thread,
+    };
+    (audio, keys)
 }

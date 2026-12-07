@@ -1,13 +1,13 @@
 //! Linux front end: reads keyboards from /dev/input (works on X11 and Wayland).
 //! Everything sleeps in poll() until a key is pressed or a device is plugged in.
 
-use crate::audio::{self, Msg, VOLUME};
+use crate::audio::{self, Keys, Msg, Options, VOLUME};
 use crate::{keys, pack};
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
-use std::sync::{atomic::Ordering, mpsc::Sender, Arc};
+use std::sync::{atomic::Ordering, Arc};
 use std::time::Duration;
 
 const USAGE: &str = "usage: clickity PACK.zip [--volume 0-200] [--demo | --check]";
@@ -72,7 +72,7 @@ fn keyboards() -> (Vec<File>, bool) {
     (found, denied)
 }
 
-fn listen(tx: Sender<Msg>) {
+fn listen(mut sender: Keys) {
     let watch = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
     unsafe {
         libc::inotify_add_watch(
@@ -128,10 +128,7 @@ fn listen(tx: Sender<Msg>) {
                     // type 1 = key; value 1 = press, 0 = release, 2 = auto-repeat (ignored)
                     if ev.type_ == 1 && ev.value < 2 {
                         if let Some(key) = scancode(ev.code) {
-                            let _ = tx.send(Msg::Key {
-                                key,
-                                pressed: ev.value == 1,
-                            });
+                            sender.send(key, ev.value == 1);
                         }
                     }
                 }
@@ -181,13 +178,16 @@ pub fn run() {
         libc::mallopt(libc::M_ARENA_MAX, 1);
         libc::malloc_trim(0);
     }
-    let tx = audio::start();
-    let _ = tx.send(Msg::Load(pack));
+    let (audio, mut sender) = audio::start(Options {
+        keep_open: false,
+        thread_setup: || {},
+    });
+    audio.send(Msg::Load(pack));
     if demo {
         for name in ["KeyH", "KeyE", "KeyL", "KeyL", "KeyO", "Space", "Enter"] {
             let key = keys::from_name(name).unwrap();
             for pressed in [true, false] {
-                let _ = tx.send(Msg::Key { key, pressed });
+                sender.send(key, pressed);
                 std::thread::sleep(Duration::from_millis(90));
             }
         }
@@ -196,5 +196,5 @@ pub fn run() {
             std::thread::park();
         }
     }
-    listen(tx);
+    listen(sender);
 }
