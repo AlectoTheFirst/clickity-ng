@@ -1,14 +1,21 @@
 use crate::{keys, pack};
 use std::path::PathBuf;
 
-/// Loads every zip in $PACKS (real Mechvibes packs) and checks common keys.
+/// Loads every zip in $PACKS, else in assets/, and checks common keys.
 #[test]
 fn real_packs_load() {
-    let Some(dir) = std::env::var_os("PACKS") else {
-        return;
-    };
+    let dir = std::env::var_os("PACKS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets"));
     let mut count = 0;
-    for e in std::fs::read_dir(PathBuf::from(dir)).unwrap().flatten() {
+    for e in std::fs::read_dir(&dir).unwrap().flatten() {
+        if !e
+            .path()
+            .extension()
+            .is_some_and(|x| x.eq_ignore_ascii_case("zip"))
+        {
+            continue;
+        }
         let p = pack::load(&e.path()).unwrap_or_else(|x| panic!("{:?}: {x}", e.path()));
         for n in ["KeyA", "Space", "Enter", "Backspace", "ArrowUp"] {
             let c = p
@@ -29,7 +36,7 @@ fn real_packs_load() {
         );
         count += 1;
     }
-    assert!(count > 0);
+    assert!(count > 0, "no .zip in {dir:?}");
 }
 
 #[test]
